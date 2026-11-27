@@ -1,45 +1,77 @@
-# Pagurus
+# DeepSeek Harness
 
-Pagurus is the local web console for the [Conchbase](https://github.com/2648782102/conchbase)
-personal Agent runtime. It helps a user start conversations, inspect progress,
-approve actions, manage Agents, and recover local work. Conchbase remains the
-authority for execution, permissions, secrets, and durable state.
+English | [中文](README.zh.md)
 
-## Quick start
+DeepSeek Harness (`dsh`) is an open-source agent harness developed by [DeepSeek AI](https://deepseek.com).
 
-Requirements: Node.js 24 or newer. Start Conchbase first, then:
+It is built on an **everything-is-a-plugin** architecture and powered by [Cordis](https://github.com/cordiverse/cordis), whose design is described in [_A Programming Paradigm for Spatiotemporal Composability_](https://arxiv.org/abs/2608.25512).
 
-```sh
-npm ci
-npm run dev
-```
+Documentation: [https://deepseek-harness.github.io/deepseek-harness/](https://deepseek-harness.github.io/deepseek-harness/)
 
-Open `http://127.0.0.1:5173/`. Vite proxies `/v1` to Conchbase at
-`http://127.0.0.1:4318`. Real model calls require a configured local provider;
-tests use deterministic Runtime fixtures.
+## Developer preview
 
-## Read next
+DeepSeek Harness is in _developer preview_ and iterating rapidly. **THERE WILL BE COMPATIBILITY-BREAKING CHANGES.**
 
-- [`docs/START_HERE.md`](docs/START_HERE.md) — short coding-model entry point.
-- [`docs/CURRENT_STATE.md`](docs/CURRENT_STATE.md) — current screens and gaps.
-- [`docs/PROJECT_PLAN.md`](docs/PROJECT_PLAN.md) — UI tasks and user journey.
-- [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — implementation workflow.
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — client boundaries.
-- [`docs/VALIDATION_PLAN.md`](docs/VALIDATION_PLAN.md) — UI checks.
+Review the [safety notice](SAFETY.md) before running the project.
 
-The `docs/` directory intentionally contains only current product and
-engineering documentation. The code and tests are the source of implementation
-history.
+## Run
 
-## Checks
+### Run from `npm`
+
+Install `Node.js`, then run:
 
 ```sh
-npm run check
-npm test
-npm run build
+npx @deepseek-ai/dsh web
 ```
 
-Pagurus never reads Conchbase private files, stores provider credentials in the
-browser, or implements a second Runtime state model.
+The command starts the Web UI at `http://127.0.0.1:3080` by default and opens it in the default browser for a local launch. An SSH launch only prints the host URL because the SSH client or editor owns the local forwarded address. Pass `--no-open` to run the server without opening a browser. See [Web UI guide](docs/user/guide/index.md).
 
-MIT licensed. See [`LICENSE`](LICENSE).
+### Run from source
+
+To run from a repository checkout:
+
+```sh
+git clone https://github.com/deepseek-ai/deepseek-harness.git
+cd deepseek-harness
+pnpm install
+pnpm run build
+pnpm dsh web
+```
+
+`pnpm run build` prepares the repository artifacts. `pnpm dsh web` uses those built artifacts without rebuilding.
+
+## Community and support
+
+- Submit feedback or bug reports through [GitHub Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions).
+- Add the [`dsh-plugin`](https://github.com/topics/dsh-plugin) topic to your plugin repository for discoverability.
+- Join <a href="https://discord.gg/4MrtZUhpxg">DeepSeek Harness Discord community</a>.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Development
+
+Start with the [development guide](docs/development.md) and [architecture documentation](docs/architecture.md).
+
+`pnpm run dev:web` builds, serves, and rebuilds client bundles on source edits in one terminal, and `make help` lists the matching Make targets for Web and Desktop; the guide's application commands section owns the full table.
+
+For agents, follow [AGENTS.md](AGENTS.md).
+
+## Citation
+
+```bibtex
+@misc{deepseek-harness2026,
+  title={DeepSeek Harness: Everything is a Plugin},
+  author={DeepSeek-AI},
+  year={2026},
+  publisher={GitHub},
+  howpublished={\url{https://github.com/deepseek-ai/deepseek-harness}},
+}
+```
+
+## License
+
+[MIT](LICENSE)
+
+Third-party dependencies and their licenses are disclosed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
