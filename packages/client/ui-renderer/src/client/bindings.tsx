@@ -184,7 +184,16 @@ export function RootStandardProvider({ children }: { children: ReactNode }) {
   return <RootBindingContext.Provider value={binding}>{children}</RootBindingContext.Provider>
 }
 
-/** Subscribe to the scope roster before resolving and binding its current adapter. */
+/**
+ * Subscribe to the scope roster before resolving and binding its current adapter.
+ *
+ * A first paint can precede the plugin that installs the scope — the shell is
+ * mounted by the same boot sequence that installs it. That frame renders no
+ * scope content; `scopeRevision` re-runs this component the moment the adapter
+ * lands, so the real tree appears without a reload. Throwing here instead
+ * printed an assembly error on every boot and, because the throw happened above
+ * an error boundary, could take the whole page with it.
+ */
 export function ScopeProvider({
   scope,
   children,
@@ -195,7 +204,7 @@ export function ScopeProvider({
   const host = useHost()
   observableHook(host.scopeRevision)(value => value)
   const adapter = host.scope(scope)
-  if (adapter === undefined) throw new SlotAssemblyError(`scope '${scope}' rendered without an installed adapter`)
+  if (adapter === undefined) return null
   const binding = observableHook(adapter.current)(value => value)
   return <ScopeBindingContext.Provider value={binding}>{children}</ScopeBindingContext.Provider>
 }

@@ -1151,6 +1151,37 @@ describe('session-maybe adoption identity', () => {
     expect(view.container.textContent).toBe('s1#1')
   })
 
+  it('renders nothing for the frame before a scope adapter is installed', () => {
+    const h = makeHost()
+    // No adapter at all: the first paint of boot. This used to throw, which
+    // printed an assembly error on every page load and could unmount the page.
+    h.replaceScope(undefined as never)
+    const renderer = createSlotRenderer()
+    const empty = render(<>{renderer.renderRoot(h.host, {})}</>)
+    expect(empty.container.textContent).toBe('')
+    empty.unmount()
+
+    // The adapter lands; the next paint draws the shell without a reload.
+    h.add('root', { component: () => <b>shell</b> })
+    h.replaceScope({
+      current: observable<StandardSourceBinding>({
+        key: undefined,
+        hooks: { session: undefined },
+        keyedHooks: {},
+        props: { sessionId: undefined },
+      }),
+      bindingSource: () => observable<StandardSourceBinding>({
+        key: undefined,
+        hooks: { session: undefined },
+        keyedHooks: {},
+        props: { sessionId: undefined },
+      }),
+      renderArea: (_binding, { children }) => <>{children}</>,
+    })
+    const view = render(<>{renderer.renderRoot(h.host, {})}</>)
+    expect(view.container.textContent).toBe('shell')
+  })
+
   it('rebinds mounted scope consumers when the installed adapter changes', () => {
     const h = makeHost()
     const { view } = mountMaybeCounter(h)
