@@ -56,7 +56,17 @@ export class ApiSessionList {
    * @param ctx - Host context carrying Session, query, persistence, and projection services.
    * @param workSliceMs - Resolved positive integral list-work budget in milliseconds.
    */
-  constructor(private readonly ctx: Context, private readonly workSliceMs: number) {}
+  /**
+   * @param ctx - Host context carrying Session, query, persistence, and projection services.
+   * @param workSliceMs - Resolved positive integral list-work budget in milliseconds.
+   * @param runtimeList - Runtime-backed summaries, when this deployment reads
+   *   conversations from a Conchbase Runtime instead of local persistence.
+   */
+  constructor(
+    private readonly ctx: Context,
+    private readonly workSliceMs: number,
+    private readonly runtimeList?: (signal: AbortSignal) => Promise<readonly SessionSummary[]>,
+  ) {}
 
   /**
    * Acquire projection readers before exposing dependent operations.
@@ -110,6 +120,25 @@ export class ApiSessionList {
    */
   async list(signal?: AbortSignal): Promise<SessionSummary[]> {
     signal?.throwIfAborted()
+    /*
+     * The Runtime is the only source of conversations in a Conchbase
+     * deployment; `sessionQuery` would read this host's own (empty) store and
+     * the sidebar would report "No sessions yet" beside a Runtime full of them.
+     */
+    if (this.runtimeList !== undefined) {
+      try {
+        const items = await this.runtimeList(signal ?? new AbortController().signal)
+        return [...items]
+      } catch (error) {
+        /*
+         * A Runtime read that fails must say so. Swallowing it produced an
+         * empty sidebar with no explanation, which is indistinguishable from a
+         * Runtime that legitimately has no conversations.
+         */
+        process.stderr.write(`[conchbase] list failed: ${error instanceof Error ? error.message : String(error)}\n`)
+        throw error
+      }
+    }
     const records = await this.ctx.sessionQuery.listSessions(signal)
     signal?.throwIfAborted()
     const items: SessionSummary[] = []

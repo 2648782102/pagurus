@@ -32,6 +32,7 @@ import { ApiSessionList } from './list.ts'
 import { buildModelCatalog, hasProviderApiKey } from './catalog.ts'
 import { SessionSkillCatalog } from './skill-catalog.ts'
 import { SessionMediaReferences } from './media-references.ts'
+import { ConchbaseSessionSource } from './conchbase-client.ts'
 import { ArchivedSessionGate } from './archived-session-gate.ts'
 import type {
   ModelCatalog,
@@ -85,6 +86,19 @@ export interface Config {
   readonly nativeOpen?: boolean
   /** Positive integral milliseconds of list work before yielding between complete rows. */
   readonly listWorkSliceMs?: number
+  /**
+   * Runtime this deployment reads Sessions from, e.g. `http://127.0.0.1:4318`.
+   *
+   * When set, the four Session reads that define a conversation — list, page,
+   * create, prompt — are served by that Runtime instead of the harness's own
+   * store and Agent loop. Everything the UI consumes keeps its published shape.
+   */
+  readonly conchbaseUrl?: string
+  /**
+   * Workspace directory the Runtime reports, used to group its conversations
+   * under the matching DSH workspace.
+   */
+  readonly conchbaseCwd?: string
 }
 
 /** Deployment policy after schema defaults have been applied. */
@@ -125,6 +139,8 @@ export class SessionController extends TypertRemoteService {
   static Config: z<Config, ResolvedConfig> = z.object({
     nativeOpen: z.boolean(),
     listWorkSliceMs: z.natural().min(1).default(16),
+    conchbaseUrl: z.string(),
+    conchbaseCwd: z.string(),
   })
 
   private historyController!: HistoryController
@@ -135,6 +151,10 @@ export class SessionController extends TypertRemoteService {
   private commands!: SessionCommandController
   private controlState!: SessionControlController
   private listState!: ApiSessionList
+  /** Runtime-backed Session source; absent when this deployment owns its own store. */
+  private conchbase: ConchbaseSessionSource | undefined
+  /** Workspace directory the Runtime reports, registered so its sessions group. */
+  private readonly runtimeCwd: string | undefined
   private readonly openPath: (path: string, signal: AbortSignal) => Promise<void>
   private readonly fileApplications: typeof nativeFileApplications
   private readonly openFileApplication: typeof openNativeFileApplication
@@ -157,10 +177,39 @@ export class SessionController extends TypertRemoteService {
     this.revealPath = internals.revealPath ?? revealNativePath
     this.canOpenPath = internals.canOpenPath
       ?? (() => config.nativeOpen ?? (internals.openPath !== undefined || canOpenNativePath()))
+    /*
+     * Constructed once from config so a bad URL fails at startup rather than on
+     * the first click, and so no request path re-reads configuration.
+     */
+    this.conchbase = config.conchbaseUrl === undefined
+      ? undefined
+      : new ConchbaseSessionSource({
+        baseUrl: config.conchbaseUrl,
+        ...(config.conchbaseCwd === undefined ? {} : { cwd: config.conchbaseCwd }),
+      })
+    this.runtimeCwd = config.conchbaseCwd
   }
 
   protected async [Service.init](): Promise<void> {
     const ctx = this.ctx
+    /*
+     * Register the Runtime's directory as a Workspace.
+     *
+     * The browser groups sessions by the `cwd` they report, and a directory
+     * that is not a registered Workspace has no group to land in — the sessions
+     * then appear under "Ungrouped" instead of beside the workspace the person
+     * is actually working in. The Runtime's own root is that workspace.
+     */
+    const runtimeCwd = this.conchbase === undefined ? undefined : this.runtimeCwd
+    if (runtimeCwd !== undefined) {
+      try {
+        await ctx.workspaceRegistry.create(runtimeCwd)
+      } catch (error) {
+        // Already registered is the common case on a restart; anything else is
+        // reported without blocking Session reads, which do not need a group.
+        process.stderr.write(`[conchbase] workspace ${runtimeCwd}: ${error instanceof Error ? error.message : String(error)}\n`)
+      }
+    }
     ctx.typert.resources.register('session', { resolve: resolveSessionResource })
     this.agents = new ApiSessionAgentController(ctx)
     this.agents.initialize()
@@ -181,7 +230,20 @@ export class SessionController extends TypertRemoteService {
     this.historyController = new HistoryController(ctx)
     this.stateController = new StateController(ctx, this.historyController)
     this.webController = new WebController(ctx, this.historyController, (observation) => { this.promote(observation) })
-    this.listState = new ApiSessionList(ctx, this.listWorkSliceMs)
+    /*
+     * The sidebar reads summaries through the list projection, not through the
+     * Remote `list` method, so the Runtime has to be wired in here as well —
+     * otherwise the UI shows an empty library while `page` already serves a
+     * full transcript.
+     */
+    const runtimeSource = this.conchbase
+    this.listState = new ApiSessionList(
+      ctx,
+      this.listWorkSliceMs,
+      runtimeSource === undefined
+        ? undefined
+        : async signal => (await runtimeSource.list(signal)).items,
+    )
     await this.commands.initialize()
     ctx.fiber.assertActive()
     await this.listState.initialize()
@@ -253,6 +315,7 @@ export class SessionController extends TypertRemoteService {
    */
   @Remote('list')
   async list(_request: SessionListRequest, signal: AbortSignal): Promise<SessionListValue> {
+    if (this.conchbase !== undefined) return this.conchbase.list(signal)
     const items = await this.listState.list(signal)
     return { items: items.filter(item => this.ctx.remoteAccess.allows({ kind: 'session', id: item.sessionId })) }
   }
@@ -278,6 +341,9 @@ export class SessionController extends TypertRemoteService {
    */
   @Remote('create')
   create(request: SessionCreateRequest): Promise<SessionCreateValue> {
+    if (this.conchbase !== undefined) {
+      return this.conchbase.create(request, AbortSignal.timeout(30_000))
+    }
     return this.commands.create(request)
   }
 
@@ -444,6 +510,28 @@ export class SessionController extends TypertRemoteService {
     if (request.content.length > 0 && !hasPromptContent(request.content)) {
       throw new RemoteError('gateway/bad-request', 'prompt content must include non-whitespace text or an attachment', {})
     }
+    /*
+     * A Runtime deployment owns the Agent loop, so the prompt is forwarded as
+     * text and its reply arrives through the same conversation `page` reads.
+     * Attachments are not translated here: forwarding only the text is honest,
+     * while dropping a binary silently is not, so a message carrying one is
+     * refused below instead of being half-sent.
+     */
+    if (this.conchbase !== undefined) {
+      const text = request.content
+        .filter((part): part is { readonly type: 'text'; readonly text: string } => part.type === 'text')
+        .map(part => part.text)
+        .join('\n')
+      if (request.content.some(part => part.type !== 'text')) {
+        throw new RemoteError(
+          'gateway/bad-request',
+          'this deployment forwards text prompts to its Runtime; attachments travel with the Runtime client instead',
+          {},
+        )
+      }
+      await this.conchbase.prompt(request.sessionId, text, signal)
+      return { accepted: true }
+    }
     const clientTimeZone = request.clientTimeZone === undefined
       ? undefined
       : canonicalClientTimeZone(request.clientTimeZone)
@@ -504,6 +592,14 @@ export class SessionController extends TypertRemoteService {
    */
   @Remote('page')
   page(request: SessionPageRequest, signal: AbortSignal): Promise<SessionEventsPage> {
+    /*
+     * A Runtime conversation has no subagent tree, so only a plain session
+     * address can be served; a subagent address keeps the harness path rather
+     * than silently reading the parent conversation.
+     */
+    if (this.conchbase !== undefined && request.address.kind === 'session') {
+      return this.conchbase.page(request.address.sessionId, signal)
+    }
     return this.historyController.events(request, signal)
   }
 
@@ -582,6 +678,19 @@ export class SessionController extends TypertRemoteService {
    */
   @Remote({ mode: 'stream' })
   follow(request: SessionFollowRequest, signal: AbortSignal): AsyncIterable<SessionFollowFrame> {
+    /*
+     * A Runtime conversation has no append-only journal to tail here: its
+     * messages arrive by polling or by the Runtime's own SSE, which the client
+     * surface owns. This stream therefore publishes one complete snapshot —
+     * the shape the opening frame always has — and ends, leaving the surface
+     * with a rendered transcript rather than an empty column.
+     */
+    if (this.conchbase !== undefined && request.address.kind === 'session') {
+      const source = this.conchbase
+      return (async function* snapshot() {
+        yield await source.follow(request.address.kind === 'session' ? request.address.sessionId : '', signal) as SessionFollowFrame
+      })()
+    }
     return this.webController.follow(request, signal)
   }
 
@@ -593,6 +702,9 @@ export class SessionController extends TypertRemoteService {
    */
   @Remote('projections')
   projections(request: SessionProjectionsRequest, signal: AbortSignal): Promise<SessionProjectionsValue> {
+    if (this.conchbase !== undefined) {
+      return this.conchbase.projections(request.sessionId, signal) as Promise<SessionProjectionsValue>
+    }
     return this.historyController.projections(request, signal)
   }
 
