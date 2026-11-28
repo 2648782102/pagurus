@@ -382,6 +382,13 @@ export class SessionController extends TypertRemoteService {
    */
   @Remote('modelCatalog')
   modelCatalog(): Promise<ModelCatalog> {
+    /*
+     * The composer's model chip is gated on this read; answering it from the
+     * Runtime is what moves it off "Loading models…".
+     */
+    if (this.conchbase !== undefined) {
+      return this.conchbase.modelCatalog(AbortSignal.timeout(15_000)) as Promise<ModelCatalog>
+    }
     return buildModelCatalog(this.ctx)
   }
 

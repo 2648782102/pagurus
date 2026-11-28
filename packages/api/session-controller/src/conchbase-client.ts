@@ -53,6 +53,8 @@ interface ConchbaseConversation {
   readonly id: string
   readonly agentId: string
   readonly title?: string
+  /** Provider and model the Runtime is running this conversation with. */
+  readonly model?: { readonly provider: string; readonly model: string; readonly reasoningEffort?: string }
   readonly messages: readonly ConchbaseMessage[]
 }
 
@@ -223,7 +225,19 @@ export class ConchbaseSessionSource {
       assistantStream: { revision: 0 },
       projections: {
         asOfSeq: page.cursor,
-        ...(conversation.title === undefined ? { values: {} } : { values: { title: conversation.title } }),
+        values: {
+          ...(conversation.title === undefined ? {} : { title: conversation.title }),
+          /*
+           * Without this the composer's model chip has no "current" selection
+           * to resolve against the catalogue, and it waits on "Loading
+           * models…" even though the catalogue loaded. `next` is what the
+           * seat reads; `lastUsed` names the route that produced the last
+           * reply, which for a Runtime conversation is the same provider.
+           */
+          ...(conversation.model === undefined ? {} : {
+            modelSelection: { lastUsed: conversation.model, next: conversation.model },
+          }),
+        },
       },
     }
   }
@@ -268,6 +282,74 @@ export class ConchbaseSessionSource {
     return page.records
       .map(record => record as unknown as { readonly type: 'event'; readonly event: { readonly seq: number } })
       .filter(record => record.event.seq > cursor)
+  }
+
+  /**
+   * `session.modelCatalog`: the Runtime's provider catalogue.
+   *
+   * The composer's model chip waits for this read, so a deployment that does
+   * not answer it sits on "Loading models…" forever. The Runtime publishes
+   * provider id, model id, display name, and reasoning levels — the same facts
+   * this shape carries — under `/v1/model-catalog`.
+   */
+  async modelCatalog(signal: AbortSignal): Promise<{
+    readonly default: {
+      readonly provider: string
+      readonly model: string
+      readonly effort?: string | undefined
+    }
+    readonly routableProviders: readonly string[]
+    readonly groups: readonly {
+      readonly id: string
+      readonly name: string
+      readonly models: readonly {
+        readonly id: string
+        readonly name: string
+        readonly reasoning?: { readonly efforts: readonly { readonly id: string; readonly name: string }[] }
+      }[]
+    }[]
+    readonly failures: readonly unknown[]
+  }> {
+    const body = await this.json('/v1/model-catalog', signal)
+    const record = requireObject(body, 'model catalog')
+    process.stderr.write('[conchbase] modelCatalog called\n')
+    const models = record['models']
+    if (!Array.isArray(models)) throw new Error('conchbase: model catalog has no models')
+    const byProvider = new Map<string, {
+      id: string
+      name: string
+      models: { id: string; name: string; reasoning?: { efforts: { id: string; name: string }[] } }[]
+    }>()
+    for (const entry of models) {
+      if (!isRecord(entry)) continue
+      const provider = entry['providerId']
+      const model = entry['modelId']
+      if (typeof provider !== 'string' || typeof model !== 'string') continue
+      const group = byProvider.get(provider) ?? { id: provider, name: provider, models: [] }
+      const levels = Array.isArray(entry['reasoningLevels'])
+        ? entry['reasoningLevels'].filter((level): level is string => typeof level === 'string')
+        : []
+      group.models.push({
+        id: model,
+        name: typeof entry['displayName'] === 'string' ? entry['displayName'] : model,
+        ...(levels.length === 0 ? {} : {
+          reasoning: { efforts: levels.map(level => ({ id: level, name: level })) },
+        }),
+      })
+      byProvider.set(provider, group)
+    }
+    const groups = [...byProvider.values()]
+    const first = groups[0]?.models[0]
+    return {
+      default: {
+        provider: groups[0]?.id ?? 'magpie',
+        model: first?.id ?? '',
+        ...(first?.reasoning === undefined ? {} : { effort: first.reasoning.efforts[0]?.id }),
+      },
+      routableProviders: groups.map(group => group.id),
+      groups,
+      failures: [],
+    }
   }
 
   /**
@@ -376,6 +458,17 @@ export class ConchbaseSessionSource {
       agentId: typeof conversation['agentId'] === 'string' ? conversation['agentId'] : '',
       ...(typeof conversation['title'] === 'string' && conversation['title'].trim().length > 0
         ? { title: conversation['title'].trim() }
+        : {}),
+      ...(typeof conversation['providerId'] === 'string' && typeof conversation['modelId'] === 'string'
+        ? {
+          model: {
+            provider: conversation['providerId'],
+            model: conversation['modelId'],
+            ...(typeof conversation['reasoningEffort'] === 'string'
+              ? { reasoningEffort: conversation['reasoningEffort'] }
+              : {}),
+          },
+        }
         : {}),
       messages: messages.filter((message): message is ConchbaseMessage => this.isMessage(message)),
     }
