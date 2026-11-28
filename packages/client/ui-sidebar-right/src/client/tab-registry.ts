@@ -136,6 +136,14 @@ export interface SidebarRightTabDefinition {
   readonly title: (address: string) => string
   /** Entry boxes for the guide page. Omit to stay off it. */
   readonly guide?: readonly SidebarRightGuideEntry[]
+  /**
+   * Whether a pane with no saved tabs opens this type.
+   *
+   * At most one registration may claim it; a deployment names its own home page
+   * instead of forcing every deployment to show whatever type happens to
+   * register first. Without a claim the shipped guide keeps its place.
+   */
+  readonly home?: true
 }
 
 /** What a routing decision settles on: who draws the address, and as what. */

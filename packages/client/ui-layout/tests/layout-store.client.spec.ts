@@ -140,18 +140,19 @@ describe('main panel selection', () => {
 })
 
 describe('right panel', () => {
-  it('initializes at 45% of the latest frame only on first opening', () => {
+  it('initializes at 24% of the latest frame only on first opening', () => {
     const { store, actions } = createLayoutStore().create()
     actions.setViewportWidth(1000)
     expect(store.getSnapshot().layoutInfo.rightbar).toBeNull()
     actions.openRightbar(true, false)
-    expect(store.getSnapshot().layoutInfo.rightbar).toBe(450)
+    // The 300px floor wins below a 1250px frame: a narrower board is unreadable.
+    expect(store.getSnapshot().layoutInfo.rightbar).toBe(300)
     actions.setViewportWidth(2000)
     actions.openRightbar(true, true)
-    expect(store.getSnapshot().layoutInfo.rightbar).toBe(450)
+    expect(store.getSnapshot().layoutInfo.rightbar).toBe(300)
     actions.closeRightbar()
     actions.openRightbar(true, false)
-    expect(store.getSnapshot().layoutInfo.rightbar).toBe(450)
+    expect(store.getSnapshot().layoutInfo.rightbar).toBe(300)
   })
 
   it('keeps track and fullscreen reports independent and clears both on close', () => {
@@ -170,21 +171,24 @@ describe('right panel', () => {
     const { store, actions } = createLayoutStore().create()
     actions.openRightbar(true, false)
     actions.setRightbar(1100)
+    // A drag is clamped to the current frame's ceiling when it is made; the
+    // stored preference then survives a narrower frame unchanged.
+    expect(store.getSnapshot().layoutInfo.rightbar).toBe(1056)
     actions.setViewportWidth(800)
-    expect(store.getSnapshot().layoutInfo.rightbar).toBe(1100)
+    expect(store.getSnapshot().layoutInfo.rightbar).toBe(1056)
     actions.closeRightbar()
     actions.openRightbar(false, true)
-    expect(store.getSnapshot().layoutInfo.rightbar).toBe(1100)
+    expect(store.getSnapshot().layoutInfo.rightbar).toBe(1056)
   })
 
-  it('clamps drag preferences to 300px and 70% of the current frame', () => {
+  it('clamps drag preferences to 300px and 55% of the current frame', () => {
     const { store, actions } = createLayoutStore().create()
     actions.setViewportWidth(1600)
     actions.setRightbar(9999)
-    expect(store.getSnapshot().layoutInfo.rightbar).toBe(1120)
+    expect(store.getSnapshot().layoutInfo.rightbar).toBe(880)
     actions.setViewportWidth(1000)
     actions.setRightbar(9999)
-    expect(store.getSnapshot().layoutInfo.rightbar).toBe(700)
+    expect(store.getSnapshot().layoutInfo.rightbar).toBe(550)
     actions.setRightbar(1)
     expect(store.getSnapshot().layoutInfo.rightbar).toBe(300)
   })

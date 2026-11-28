@@ -25,9 +25,16 @@ export interface SidebarRightSeed {
  * @returns the sole entry, or the guide when there are zero or multiple entries.
  */
 export function defaultSeed(tabs: SidebarRightTabRegistry): SidebarRightSeed {
+  /*
+   * A deployment's own home page wins over the guide. The board a product
+   * opens beside its conversation is a product decision, and deriving it from
+   * "how many guide entries happen to be registered" made it a side effect of
+   * unrelated plugins.
+   */
+  const home = tabs.entries().find(definition => definition.home === true)
   const [only, ...others] = tabs.guide()
   const single = only !== undefined && others.length === 0
-  const kind = single ? only.kind : GUIDE_KIND
+  const kind = home?.kind ?? (single ? only.kind : GUIDE_KIND)
   const definition = tabs.get(kind)
   if (definition === undefined) throw new Error(`sidebarRight: default tab kind "${kind}" is not registered`)
   return { kind, title: definition.title(pageAddress(kind)) }

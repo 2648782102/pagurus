@@ -33,6 +33,20 @@ describe('SidebarRightTabRegistry — recognition', () => {
       .toThrow('default tab kind "guide" is not registered')
   })
 
+  it('opens a deployment home page before the guide', () => {
+    const registry = new SidebarRightTabRegistry(new Context())
+    registry.register(typeFor('guide', ['sidebar://guide']))
+    registry.register(typeFor('board', [], { home: true }))
+    expect(defaultSeed(registry)).toEqual({ kind: 'board', title: 'board:sidebar://board' })
+  })
+
+  it('keeps the guide when no type claims the home slot', () => {
+    const registry = new SidebarRightTabRegistry(new Context())
+    registry.register(typeFor('guide', ['sidebar://guide']))
+    registry.register(typeFor('board', []))
+    expect(defaultSeed(registry).kind).toBe('guide')
+  })
+
   it('matches a pattern containing ":" against the whole address', () => {
     const registry = new SidebarRightTabRegistry(new Context())
     registry.register(typeFor('guide', ['sidebar://guide']))

@@ -1,0 +1,26 @@
+{
+  "name": "@deepseek-ai/dsh-client-ui-boss-command",
+  "description": "Boss command panel: projects, workers, attention, and reports from the Conchbase Runtime",
+  "version": "0.2.3-alpha.2",
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/types/index.d.ts",
+  "exports": {
+    ".": { "types": "./lib/types/index.d.ts", "default": "./lib/index.js" },
+    "./client": { "types": "./lib/types/client/index.d.ts", "default": "./lib/client.js" },
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ],
+      "platform": "web"
+    }
+  },
+  "license": "MIT",
+  "private": true,
+  "files": ["lib", "src", "locale"]
+}

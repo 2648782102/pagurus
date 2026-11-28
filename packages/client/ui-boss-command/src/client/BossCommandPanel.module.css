@@ -1,0 +1,159 @@
+/* The Boss board: one column of published facts, no decoration that is not a signal. */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  block-size: 100%;
+  min-block-size: 0;
+  padding: 14px;
+  overflow: auto;
+  container-type: inline-size;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: 12px/1.55 var(--dsw-font-family);
+}
+
+.head { display: grid; gap: 4px; }
+.titleRow { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.titleRow h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+}
+.head p { margin: 0; color: var(--dsw-alias-label-tertiary); font-size: 11px; }
+.loading { color: var(--dsw-alias-label-caption); font-size: 11px; }
+
+/* The live dot is the only motion: a board with work in flight says so. */
+.liveDot {
+  inline-size: 8px;
+  block-size: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-caption);
+  transition: background-color .2s ease;
+}
+.liveDot[data-live] {
+  background: var(--dsw-static-green-500);
+  animation: boss-live 1.9s ease-in-out infinite;
+}
+
+.counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+}
+.counts > div {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.counts dt { color: var(--dsw-alias-label-tertiary); font-size: 10px; }
+.counts dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.counts > div[data-alert] {
+  border-color: color-mix(in oklab, var(--dsw-static-red-500) 40%, transparent);
+  background: color-mix(in oklab, var(--dsw-static-red-500) 8%, var(--dsw-alias-bg-layer-1));
+}
+.counts > div[data-alert] dd { color: var(--dsw-static-red-500); }
+
+.section { display: grid; gap: 7px; }
+.section h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.sectionCount { color: var(--dsw-alias-label-caption); font-weight: 500; }
+.empty { margin: 0; color: var(--dsw-alias-label-caption); font-size: 11px; }
+.error { margin: 0; color: var(--dsw-static-red-500); font-size: 11px; }
+
+.attention, .projects, .workers, .reports { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+
+.attention li {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  border-inline-start: 2px solid var(--dsw-static-red-500);
+  border-radius: var(--dsw-radius-sm);
+  background: color-mix(in oklab, var(--dsw-static-red-500) 9%, transparent);
+}
+.attention strong { font-size: 11px; font-weight: 600; }
+.attention span { color: var(--dsw-alias-label-tertiary); font-size: 10px; }
+
+.project {
+  display: grid;
+  gap: 6px;
+  padding: 9px 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  transition: border-color .15s ease;
+}
+.project:hover { border-color: var(--dsw-alias-border-l3); }
+.project[data-state='archived'], .project[data-state='quiet'] { opacity: .72; }
+.project > header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.project > header strong { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.project > header span { flex: 0 0 auto; color: var(--dsw-alias-label-caption); font-size: 10px; }
+
+.workers li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+.workerDot { inline-size: 5px; block-size: 5px; border-radius: 50%; background: var(--dsw-alias-label-caption); }
+.workerName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workerState { color: var(--dsw-alias-label-caption); font-size: 10px; }
+.workers li[data-activity='active'] .workerDot { background: var(--dsw-static-green-500); }
+.workers li[data-activity='active'] .workerState { color: var(--dsw-static-green-600, var(--dsw-static-green-500)); }
+.workers li[data-activity='blocked'] .workerDot { background: var(--dsw-static-amber-500); }
+.workers li[data-activity='blocked'] .workerState { color: var(--dsw-static-amber-600, var(--dsw-static-amber-500)); }
+.workers li[data-activity='failed'] .workerDot { background: var(--dsw-static-red-500); }
+.workers li[data-activity='failed'] .workerState { color: var(--dsw-static-red-500); }
+
+.reports li {
+  display: grid;
+  gap: 2px;
+  padding-inline-start: 9px;
+  border-inline-start: 2px solid var(--dsw-alias-border-l3);
+}
+.reports li[data-state='failed'] { border-inline-start-color: var(--dsw-static-red-500); }
+.reports li[data-state='ready'] { border-inline-start-color: var(--dsw-static-green-500); }
+.reportHead { display: flex; align-items: baseline; gap: 6px; min-inline-size: 0; font-size: 10px; }
+.reportState { color: var(--dsw-alias-label-caption); }
+.reportWho { color: var(--dsw-alias-label-secondary); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reportWhere { color: var(--dsw-alias-label-caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reports li p { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 11px; }
+
+@keyframes boss-live {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 color-mix(in oklab, var(--dsw-static-green-500) 45%, transparent); }
+  50% { opacity: .45; box-shadow: 0 0 0 4px transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liveDot[data-live] { animation: none; }
+  .project { transition: none; }
+}
+
+.footnote {
+  margin: 0;
+  padding-block-start: 2px;
+  color: var(--dsw-alias-label-caption);
+  font-size: 10px;
+}

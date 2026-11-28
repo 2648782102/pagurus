@@ -302,18 +302,23 @@ function mountChainRoot(
 }
 
 describe('root outlet', () => {
-  it('renders the root registration and fails loud when root is unregistered (boot order)', () => {
+  it('renders the root registration and waits for one during boot', () => {
     const h = makeHost()
     h.add('root', { component: () => <b>shell</b> })
     const renderer = createSlotRenderer()
     const view = render(<>{renderer.renderRoot(h.host, {})}</>)
     expect(view.container.textContent).toBe('shell')
 
+    /*
+     * A first paint can precede the layout plugin's registration. That frame
+     * renders nothing and the store subscription repaints once the row lands;
+     * throwing there printed a boot-order error on every page load.
+     */
     const empty = makeHost()
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    expect(() => render(<>{createSlotRenderer().renderRoot(empty.host, {})}</>))
-      .toThrow(/boot order/)
-    spy.mockRestore()
+    const view2 = render(<>{createSlotRenderer().renderRoot(empty.host, {})}</>)
+    expect(view2.container.textContent).toBe('')
+    act(() => { empty.add('root', { component: () => <b>late shell</b> }) })
+    expect(view2.container.textContent).toBe('late shell')
   })
 
   it('passes renderRoot owner props into the root component', () => {

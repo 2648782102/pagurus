@@ -9,6 +9,7 @@
     "src/index.ts",
     "src/types.ts",
     "src/conchbase-client.ts",
+    "src/conchbase-live.ts",
     "src/remote-events.ts",
     "src/session-resource.ts",
     "src/agent.ts",
@@ -36,6 +37,9 @@
     },
     {
       "path": "../../util/timeout"
+    },
+    {
+      "path": "../../host/webserver"
     },
     {
       "path": "../../../vendor/cordis"

@@ -17,6 +17,7 @@ import { Remote, RemoteError, TypertRemoteService, principalOf } from '@deepseek
 import { canonicalClientTimeZone } from '@deepseek-ai/dsh-util-time'
 import { assertNever } from '@deepseek-ai/dsh-util-values'
 import type {} from '@deepseek-ai/dsh-api-remote-access'
+import type {} from '@deepseek-ai/dsh-host-webserver'
 import {
   ApiSessionAgentController,
   type ApiSessionAgentResult,
@@ -32,7 +33,8 @@ import { ApiSessionList } from './list.ts'
 import { buildModelCatalog, hasProviderApiKey } from './catalog.ts'
 import { SessionSkillCatalog } from './skill-catalog.ts'
 import { SessionMediaReferences } from './media-references.ts'
-import { ConchbaseSessionSource } from './conchbase-client.ts'
+import { BOSS_COMMAND_PATH, ConchbaseSessionSource } from './conchbase-client.ts'
+import { ConchbaseLiveTail } from './conchbase-live.ts'
 import { ArchivedSessionGate } from './archived-session-gate.ts'
 import type {
   ModelCatalog,
@@ -209,6 +211,42 @@ export class SessionController extends TypertRemoteService {
         // reported without blocking Session reads, which do not need a group.
         process.stderr.write(`[conchbase] workspace ${runtimeCwd}: ${error instanceof Error ? error.message : String(error)}\n`)
       }
+    }
+    /*
+     * The Boss board reads the Runtime's organization projection. The page is
+     * served from this Host, and the Runtime binds loopback on another port, so
+     * a browser fetch would be cross-origin. The Host answers the one GET under
+     * its own origin through the same admitted peer, which also keeps the
+     * Runtime's port out of the page.
+     */
+    if (this.conchbase === undefined) {
+      // A harness-owned deployment has no organization projection to publish.
+    } else {
+      const runtime = this.conchbase
+      ctx.inject(['webServer'], (webCtx) => {
+        webCtx.effect(() => webCtx.webServer.register({
+          kind: 'exact', path: BOSS_COMMAND_PATH, auth: 'required',
+          handler: async (request, response) => {
+            if (request.method !== 'GET') {
+              response.statusCode = 405
+              response.setHeader('allow', 'GET')
+              response.end()
+              return
+            }
+            try {
+              const body = await runtime.organizationSession(AbortSignal.timeout(10_000))
+              response.statusCode = 200
+              response.setHeader('content-type', 'application/json; charset=utf-8')
+              response.setHeader('cache-control', 'no-store')
+              response.end(JSON.stringify(body))
+            } catch (error) {
+              response.statusCode = 502
+              response.setHeader('content-type', 'application/json; charset=utf-8')
+              response.end(JSON.stringify({ error: error instanceof Error ? error.message.slice(0, 200) : 'organization read failed' }))
+            }
+          },
+        }), `session-controller: GET ${BOSS_COMMAND_PATH}`)
+      })
     }
     ctx.typert.resources.register('session', { resolve: resolveSessionResource })
     this.agents = new ApiSessionAgentController(ctx)
@@ -701,18 +739,71 @@ export class SessionController extends TypertRemoteService {
       const sessionId = request.address.sessionId
       return (async function* live() {
         const snapshot = await source.follow(sessionId, signal)
-        yield snapshot as SessionFollowFrame
+        yield { ...snapshot } as unknown as SessionFollowFrame
         let cursor = snapshot.cursor
         /*
-         * 1s: fast enough that a reply feels live, slow enough that an idle
-         * transcript costs one small request per second.
+         * Live presentation state.
+         *
+         * A Runtime message is one growing body, so "streaming" is the diff of
+         * two reads: each poll publishes only the newly appended suffix, into
+         * the Step coordinates the settlement will occupy. Every assistant
+         * frame carries the next revision — the journal adapter validates a
+         * dense sequence starting at the opening baseline — and one attempt id
+         * spans the whole message, so the client folds its chunks into one row.
+         *
+         * Settlement order matters. The durable `assistant/message` is emitted
+         * first, which stages it against the open attempt; the terminal frame
+         * then names it as committed, which publishes the message and retires
+         * the transient prefix in a single commit. Ending as "abandoned" before
+         * the settlement arrived would blink the row away and back.
          */
+        const tail = new ConchbaseLiveTail(snapshot.cursor)
+        /*
+         * The loop condition narrows `signal.aborted` to false, so a direct
+         * re-read after the sleep is statically "unnecessary". Cancellation
+         * during the sleep is exactly the case that matters, so it is read
+         * through a call the checker cannot narrow.
+         */
+        const cancelled = (): boolean => signal.aborted
+        const pendingNow = async () => {
+          try {
+            return await source.pendingAssistant(sessionId, signal)
+          } catch {
+            // A transient read failure is not a failed turn: the next poll tries
+            // again, and the durable settlement publishes regardless.
+            return undefined
+          }
+        }
+        if (snapshot.pending !== undefined) {
+          for (const frame of tail.accept(snapshot.pending, Date.now())) {
+            yield { type: 'assistant-stream', frame }
+          }
+        }
         while (!signal.aborted) {
-          await new Promise(resolve => setTimeout(resolve, 1_000))
-          if (signal.aborted) return
-          for (const frame of await source.appendedSince(sessionId, cursor, signal)) {
-            yield frame as SessionFollowFrame
-            cursor = Math.max(cursor, frame.event.seq)
+          // 400ms: a Runtime reply is produced in seconds, and this is the
+          // cadence at which its growth reads as typing rather than as pastes.
+          await new Promise(resolve => setTimeout(resolve, 400))
+          if (cancelled()) return
+          const appended = await source.appendedSince(sessionId, cursor, signal)
+          for (const entry of appended) {
+            yield entry as SessionFollowFrame
+            const event = (entry as unknown as { event: { seq: number; type?: string } }).event
+            cursor = Math.max(cursor, event.seq)
+            if (event.type === 'assistant/message') {
+              const terminal = tail.settle(event.seq, 'assistant/message')
+              if (terminal !== undefined) yield { type: 'assistant-stream', frame: terminal }
+            }
+          }
+          /*
+           * One live read per poll serves both cases. After a settlement the
+           * next reply's opening appears here; while an attempt is open the
+           * same read yields its suffix. `accept` decides from the message id.
+           */
+          const pending = await pendingNow()
+          if (pending !== undefined) {
+            for (const frame of tail.accept(pending, Date.now())) {
+              yield { type: 'assistant-stream', frame }
+            }
           }
         }
       })()
@@ -729,7 +820,7 @@ export class SessionController extends TypertRemoteService {
   @Remote('projections')
   projections(request: SessionProjectionsRequest, signal: AbortSignal): Promise<SessionProjectionsValue> {
     if (this.conchbase !== undefined) {
-      return this.conchbase.projections(request.sessionId, signal) as Promise<SessionProjectionsValue>
+      return this.conchbase.projections(request.sessionId, signal)
     }
     return this.historyController.projections(request, signal)
   }

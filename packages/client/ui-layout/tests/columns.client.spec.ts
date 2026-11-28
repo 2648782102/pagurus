@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampWidth, computeColumns } from '../src/client/columns.ts'
+import { clampWidth, computeColumns, RIGHTBAR_DEFAULT_RATIO } from '../src/client/columns.ts'
 
 describe('clampWidth', () => {
   it('clamps into the range and rounds', () => {
@@ -23,8 +23,8 @@ describe('computeColumns', () => {
     expect(computeColumns(951, 0, 0, 56, true)).toEqual({ sidebar: 56, center: 895, rightbar: 0 })
   })
 
-  it('clamps sidebar preferences and limits the right panel to 70% of the frame', () => {
-    expect(computeColumns(3000, 9999, 9999)).toEqual({ sidebar: 420, center: 480, rightbar: 2100 })
+  it('clamps sidebar preferences and limits the right panel to 55% of the frame', () => {
+    expect(computeColumns(3000, 9999, 9999)).toEqual({ sidebar: 420, center: 930, rightbar: 1650 })
     expect(computeColumns(1920, 1, 1)).toEqual({ sidebar: 264, center: 1356, rightbar: 300 })
   })
 
@@ -49,6 +49,13 @@ describe('computeColumns', () => {
   it('restores a still-open preference when the frame widens', () => {
     expect(computeColumns(1100, 280, 864).rightbar).toBe(420)
     expect(computeColumns(1920, 280, 864).rightbar).toBe(864)
+  })
+
+  it('opens the right column beside the conversation, not instead of it', () => {
+    // A first open at 1080p must leave the transcript its reading measure.
+    const width = Math.max(300, Math.round(1920 * RIGHTBAR_DEFAULT_RATIO))
+    expect(width).toBeLessThanOrEqual(560)
+    expect(computeColumns(1920, 280, width)).toEqual({ sidebar: 280, center: 1920 - 280 - width, rightbar: width })
   })
 
   it('leaves a closed right track closed when the frame widens', () => {

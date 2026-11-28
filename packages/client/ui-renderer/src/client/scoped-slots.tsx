@@ -1530,7 +1530,16 @@ function renderChainResult(
   )
 }
 
-/** Root outlet: the shell's single ctx-level render entry — an unregistered 'root' is a boot-order failure, never a silent blank. */
+/**
+ * Root outlet: the shell's single ctx-level render entry.
+ *
+ * A first paint can happen before the layout plugin's `root` registration has
+ * committed — the shell is mounted by the same boot sequence that registers it.
+ * That is a normal frame of boot, not a wiring failure, so it renders nothing
+ * for that frame: the store subscription below re-runs this component the moment
+ * the registration lands. The failure this used to throw was printed on every
+ * boot and trained readers to ignore the console.
+ */
 function RootOutlet({ ownerProps }: { ownerProps: object }) {
   const host = useHost()
   useSyncExternalStore(
@@ -1542,9 +1551,9 @@ function RootOutlet({ ownerProps }: { ownerProps: object }) {
   if (!entry) {
     // Registrations exist but every one abdicated: the shadowing collapse ran
     // dry, so the crash face replaces the tree (registered-but-broken is a
-    // crash, not the boot-order assembly failure below).
+    // crash, and stays one).
     if (host.entriesOf('root').length > 0) return <div data-slot-error="root" />
-    throw new SlotAssemblyError("renderSlot('root') before any 'root' registration (boot order)")
+    return null
   }
   // Same anchor contract as SlotOutlet: 'root' is a slot like any other, and
   // display:contents keeps the wrapper out of the shell's layout.

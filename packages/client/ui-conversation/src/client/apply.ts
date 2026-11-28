@@ -147,6 +147,8 @@ function concreteConversation(ctx: Context): ConversationController {
   return conversation
 }
 
+
+
 /**
  * Mount the Conversation core and target-neutral presentation.
  * @param ctx - Client root context.
@@ -581,7 +583,14 @@ export function apply(ctx: Context, config: SyncedConfig<ConversationConfig>): v
     yield registerConversationSession()
     yield registerHeader()
     yield registerSessionHeader()
-    yield registerComposerBar()
+    /*
+     * The composer's face is built from the conversation service, so its
+     * registration waits for it. Registering eagerly made the seat render one
+     * frame before the controller's `Service.init` published the key, and the
+     * throw from the inject factory crashed the whole bar — the only thing a
+     * reader would see of a normal boot window.
+     */
+    ctx.inject(['conversation'], function* () { yield registerComposerBar() })
   })
 
   ctx.plugin(ConversationController, {

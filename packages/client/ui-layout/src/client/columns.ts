@@ -26,9 +26,16 @@ export const SIDEBAR_AUTO_COLLAPSE = 1024
 /** Right column drag clamp floor. */
 export const RIGHTBAR_MIN = 300
 /** Maximum normal right panel width as a fraction of the frame. */
-export const RIGHTBAR_MAX_RATIO = 0.7
-/** First-open right panel preference as a fraction of the frame. */
-export const RIGHTBAR_DEFAULT_RATIO = 0.45
+export const RIGHTBAR_MAX_RATIO = 0.55
+/**
+ * First-open right panel preference as a fraction of the frame.
+ *
+ * The column exists to sit beside a conversation, not to replace it: at 45% of
+ * a 1080p frame it took 864px and left the transcript visibly squeezed. A
+ * status board needs a comfortable column, and 24% is one at every common
+ * width while the centre keeps the reading measure that matters.
+ */
+export const RIGHTBAR_DEFAULT_RATIO = 0.24
 
 /**
  * Clamp a panel width into its contract range.
@@ -59,6 +66,6 @@ export function computeColumns(
   const available = viewport - s - CENTER_MIN
   const r = rightbar === 0 || available < RIGHTBAR_MIN
     ? 0
-    : Math.min(available, clampWidth(rightbar, RIGHTBAR_MIN, viewport * RIGHTBAR_MAX_RATIO))
+    : Math.min(available, clampWidth(rightbar, RIGHTBAR_MIN, Math.round(viewport * RIGHTBAR_MAX_RATIO)))
   return { sidebar: s, center: Math.max(0, viewport - s - r), rightbar: r }
 }
