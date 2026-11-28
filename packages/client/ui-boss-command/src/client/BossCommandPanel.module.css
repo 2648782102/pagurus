@@ -136,10 +136,35 @@
 .reports li[data-state='failed'] { border-inline-start-color: var(--dsw-static-red-500); }
 .reports li[data-state='ready'] { border-inline-start-color: var(--dsw-static-green-500); }
 .reportHead { display: flex; align-items: baseline; gap: 6px; min-inline-size: 0; font-size: 10px; }
-.reportState { color: var(--dsw-alias-label-caption); }
-.reportWho { color: var(--dsw-alias-label-secondary); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reportWhere { color: var(--dsw-alias-label-caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reports li p { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 11px; }
+/* A two-character state must never break: a wrapped "完 成" reads as noise. */
+.reportState { flex: 0 0 auto; color: var(--dsw-alias-label-caption); white-space: nowrap; }
+.reportWho {
+  min-inline-size: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reportWhere {
+  min-inline-size: 0;
+  flex: 0 1 auto;
+  color: var(--dsw-alias-label-caption);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reports li p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
 
 @keyframes boss-live {
   0%, 100% { opacity: 1; box-shadow: 0 0 0 0 color-mix(in oklab, var(--dsw-static-green-500) 45%, transparent); }
