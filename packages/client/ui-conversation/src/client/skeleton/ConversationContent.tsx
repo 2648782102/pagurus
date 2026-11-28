@@ -109,13 +109,22 @@ export function ConversationContent(props: ConversationContentProps) {
   //      placeholder, never the deleted folder's name via cwd.
   // A title still automatic reads in the reader's language, matching the
   // sidebar row the same Workspace has there.
+  /*
+   * A session that names its own directory is located, even when that
+   * directory is not in the Workspace registry.
+   *
+   * The old expression fell back to `workspaceLabel(cwd)` only while the
+   * workspace list was still loading, and to `undefined` once it was ready and
+   * the directory was absent — so a session served by an external Runtime sat
+   * on a directory the registry had never heard of and the composer stayed
+   * inert ("Choose workspace") forever. The label is what the chip shows; the
+   * fact that decides inertness is simply "this session knows where it lives".
+   */
   const storedChipTitle = pendingWorkspace?.title
     ?? (sessionId === undefined
       ? undefined
       : sessionWorkspace?.title
-        ?? (workspaces.phase === 'ready' || cwd === undefined || cwd === ''
-          ? undefined
-          : workspaceLabel(cwd)))
+        ?? (cwd === undefined || cwd === '' ? undefined : workspaceLabel(cwd)))
   const chipTitle = storedChipTitle === undefined
     ? undefined
     : workspaceDisplayTitle(storedChipTitle, t('workspace.defaultName'))
