@@ -194,6 +194,15 @@ export class ConchbaseSessionSource {
     readonly cursor: number
     readonly records: readonly SessionHistoryRecord[]
     readonly hasMore: boolean
+    /**
+     * Opted-in live-attempt baseline.
+     *
+     * The journal adapter throws when a `follow` opener omits it, so a snapshot
+     * without one is not a "quiet" answer — it fails the open outright. A
+     * revision of 0 means "no attempt in flight", which is true for a settled
+     * Runtime conversation.
+     */
+    readonly assistantStream: { readonly revision: number }
     readonly projections: { readonly asOfSeq: number; readonly values: { readonly title?: string } }
   }> {
     const page = await this.page(sessionId, signal)
@@ -211,6 +220,7 @@ export class ConchbaseSessionSource {
       cursor: page.cursor,
       records: page.records,
       hasMore: false,
+      assistantStream: { revision: 0 },
       projections: {
         asOfSeq: page.cursor,
         ...(conversation.title === undefined ? { values: {} } : { values: { title: conversation.title } }),
@@ -239,6 +249,25 @@ export class ConchbaseSessionSource {
       asOfSeq: conversation.messages.at(-1)?.sequence ?? 0,
       values: { title: conversation.title },
     }
+  }
+
+  /**
+   * Messages appended after `cursor`, as journal append frames.
+   *
+   * The Runtime has no journal subscription, so the tail is a read of the same
+   * conversation with the records this client has not shown yet. Records carry
+   * their own sequence, so the caller can advance its cursor from what it
+   * receives rather than from what it asked for.
+   */
+  async appendedSince(
+    sessionId: string,
+    cursor: number,
+    signal: AbortSignal,
+  ): Promise<readonly { readonly type: 'event'; readonly event: { readonly seq: number } }[]> {
+    const page = await this.page(sessionId, signal)
+    return page.records
+      .map(record => record as unknown as { readonly type: 'event'; readonly event: { readonly seq: number } })
+      .filter(record => record.event.seq > cursor)
   }
 
   /**

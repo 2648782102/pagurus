@@ -679,16 +679,35 @@ export class SessionController extends TypertRemoteService {
   @Remote({ mode: 'stream' })
   follow(request: SessionFollowRequest, signal: AbortSignal): AsyncIterable<SessionFollowFrame> {
     /*
-     * A Runtime conversation has no append-only journal to tail here: its
-     * messages arrive by polling or by the Runtime's own SSE, which the client
-     * surface owns. This stream therefore publishes one complete snapshot —
-     * the shape the opening frame always has — and ends, leaving the surface
-     * with a rendered transcript rather than an empty column.
+     * A Runtime conversation publishes one complete opening snapshot, then
+     * tails its own transcript.
+     *
+     * DSH's journal contract is "snapshot, then gap-free appends". The Runtime
+     * has no journal to subscribe to, so the tail is a bounded poll: each new
+     * message becomes an append frame keyed by its sequence, which is the same
+     * monotonic ordering the adapter already validates. Ending the stream after
+     * the snapshot — the previous behaviour — left the column rendered but dead:
+     * a reply produced after opening never appeared.
      */
     if (this.conchbase !== undefined && request.address.kind === 'session') {
       const source = this.conchbase
-      return (async function* snapshot() {
-        yield await source.follow(request.address.kind === 'session' ? request.address.sessionId : '', signal) as SessionFollowFrame
+      const sessionId = request.address.sessionId
+      return (async function* live() {
+        const snapshot = await source.follow(sessionId, signal)
+        yield snapshot as SessionFollowFrame
+        let cursor = snapshot.cursor
+        /*
+         * 1s: fast enough that a reply feels live, slow enough that an idle
+         * transcript costs one small request per second.
+         */
+        while (!signal.aborted) {
+          await new Promise(resolve => setTimeout(resolve, 1_000))
+          if (signal.aborted) return
+          for (const frame of await source.appendedSince(sessionId, cursor, signal)) {
+            yield frame as SessionFollowFrame
+            cursor = Math.max(cursor, frame.event.seq)
+          }
+        }
       })()
     }
     return this.webController.follow(request, signal)

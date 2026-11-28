@@ -1,0 +1,16 @@
+/* Product mark: a monogram that follows the sidebar's ink and size. */
+.mark {
+  display: grid;
+  place-items: center;
+  border-radius: .28em;
+  background: currentColor;
+  color: var(--dsw-alias-label-primary-foreground, #fff);
+  font-weight: 650;
+  line-height: 1;
+}
+
+/* Wordmark: the product name in the shared sans stack. */
+.name {
+  font: 600 13px var(--dsw-font-family);
+  letter-spacing: -.02em;
+}

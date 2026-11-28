@@ -4,11 +4,8 @@ import { useCallback, useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { InjectFace, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { Button } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { WelcomeNoticeState, WelcomeNoticeStore } from './welcome-store.ts'
 import type { en } from './locales.ts'
-import { OnboardingModal } from './OnboardingModal.tsx'
-import css from './WelcomeNotice.module.css'
 
 /** Registration-side dependencies of {@link WelcomeNotice}. */
 export interface WelcomeNoticeInjected {
@@ -49,29 +46,24 @@ export function WelcomeNotice(props: WelcomeNoticeProps): ReactNode {
     if (state.acknowledged) finish()
   }, [finish, state.acknowledged])
 
-  if (state.status === 'idle' || state.status === 'loading' || state.acknowledged) return null
+  /*
+   * This deployment does not publish the upstream product notice.
+   *
+   * The copy announces a preview release, its roadmap, and its plugin
+   * ecosystem — facts about a different product. Showing it here would ask the
+   * reader to accept terms about a project they are not using, so the step
+   * finishes immediately instead of blocking the surface behind a dialog.
+   */
+  useEffect(() => {
+    if (state.status === 'idle' || state.status === 'loading') return
+    finish()
+  }, [finish, state.status])
 
-  const acknowledge = async (): Promise<void> => {
-    if (await controller.acknowledge()) finish()
-  }
-  const paragraphs = t('welcomeBody').split('\n\n')
-
-  return (
-    <OnboardingModal title={t('welcomeTitle')} focusTitle>
-      <div className={css.copy}>
-        {paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
-      </div>
-      {state.error === null ? null : <p className={css.error} role="alert">{t('welcomeError')}</p>}
-      <div className={css.actions}>
-        <Button
-          variant="primary"
-          className={css.primary}
-          disabled={state.status === 'saving'}
-          onClick={() => { void acknowledge() }}
-        >
-          {t('welcomeContinue')}
-        </Button>
-      </div>
-    </OnboardingModal>
-  )
+  /*
+   * Nothing to show, ever, in this deployment: the effects above retire the
+   * step so onboarding moves on, and returning null keeps the announcement
+   * from flashing on screen for the tick before that lands.
+   */
+  void t
+  return null
 }
