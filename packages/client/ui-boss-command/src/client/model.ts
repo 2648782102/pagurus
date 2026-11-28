@@ -17,6 +17,8 @@ export interface OrganizationWorker {
   readonly projectId?: string
   readonly displayName?: string
   readonly state: string
+  /** The provider and model this worker runs on, as the Runtime pinned it. */
+  readonly model?: { readonly providerId?: string; readonly modelId?: string }
 }
 
 export interface OrganizationReport {
@@ -225,4 +227,126 @@ export function runningWorkerCount(view: BossCommandView): number {
     (total, project) => total + project.workers.filter(worker => worker.activity === 'active').length,
     0,
   )
+}
+
+/**
+ * A project as the project page lists it.
+ *
+ * The project page is the full record — every project, not only the ones with
+ * work in flight — because its job is to find one, not to report an alarm. The
+ * board's narrower rule stays in `buildBossCommandView`.
+ */
+export interface BossProjectDetail {
+  readonly id: string
+  readonly title: string
+  readonly state: string
+  readonly running: boolean
+  readonly workers: readonly BossWorkerRow[]
+  readonly reports: number
+}
+
+/**
+ * Build the project page's rows.
+ * @param session - one published organization document.
+ * @returns every project, live first, then the archive; ties keep the Runtime's order.
+ */
+export function buildProjectRows(session: OrganizationSession | undefined): readonly BossProjectDetail[] {
+  if (session === undefined) return []
+  const projects = session.projects ?? []
+  const workers = session.workers ?? []
+  const reports = session.reports ?? []
+  const rows = projects.map((project): BossProjectDetail => {
+    const own = workers.filter(worker => worker.projectId === project.id)
+    return {
+      id: project.id,
+      title: projectTitle(project.id),
+      state: project.state,
+      running: RUNNING_PROJECT_STATES.has(project.state),
+      workers: own.map(worker => ({
+        id: worker.id,
+        name: worker.displayName ?? worker.id,
+        state: worker.state,
+        activity: workerActivity(worker.state),
+      })),
+      reports: reports.filter(report => report.projectId === project.id).length,
+    }
+  })
+  return [...rows.filter(row => row.running), ...rows.filter(row => !row.running)]
+}
+
+/** One staff member as the staff page lists them. */
+export interface BossStaffRow {
+  readonly id: string
+  readonly name: string
+  readonly state: string
+  readonly activity: BossActivity
+  readonly project: string
+  readonly model: string
+}
+
+/**
+ * Build the staff page's rows.
+ *
+ * A worker's own record carries the model it runs on; the page shows it because
+ * "who is working" is not useful without "on what". Staff are ordered by what a
+ * reader can act on — waiting on a person first, then working, then idle, then
+ * stopped — because the roster only grows.
+ * @param session - one published organization document.
+ * @returns every worker, most actionable first.
+ */
+export function buildStaffRows(session: OrganizationSession | undefined): readonly BossStaffRow[] {
+  if (session === undefined) return []
+  const projects = session.projects ?? []
+  const projectTitleById = new Map(projects.map(project => [project.id, projectTitle(project.id)]))
+  const rank: Record<BossActivity, number> = { blocked: 0, active: 1, idle: 2, failed: 3 }
+  return (session.workers ?? [])
+    .map((worker): BossStaffRow => {
+      const activity = workerActivity(worker.state)
+      return {
+        id: worker.id,
+        name: worker.displayName ?? worker.id,
+        state: worker.state,
+        activity,
+        project: worker.projectId === undefined ? '' : projectTitleById.get(worker.projectId) ?? worker.projectId,
+        model: worker.model?.modelId ?? '',
+      }
+    })
+    .sort((left, right) => rank[left.activity] - rank[right.activity])
+}
+
+/** One report as the inbox lists it. */
+export interface BossReportDetail {
+  readonly id: string
+  readonly state: string
+  readonly project: string
+  readonly worker: string
+  readonly body: string
+  readonly hasBody: boolean
+}
+
+/**
+ * Build the report inbox, newest first.
+ *
+ * A report with no retained body says so in its own row; the inbox never
+ * substitutes a digest for the sentence a worker wrote.
+ * @param session - one published organization document.
+ * @returns every report the Runtime retained, newest first.
+ */
+export function buildReportRows(session: OrganizationSession | undefined): readonly BossReportDetail[] {
+  if (session === undefined) return []
+  const projects = session.projects ?? []
+  const workers = session.workers ?? []
+  const projectTitleById = new Map(projects.map(project => [project.id, projectTitle(project.id)]))
+  const workerNameById = new Map(workers.map(worker => [worker.id, worker.displayName ?? worker.id]))
+  return [...(session.reports ?? [])].reverse().map((report): BossReportDetail => {
+    const summary = report.summary ?? ''
+    return {
+      id: report.id,
+      state: report.state,
+      project: report.projectId === undefined ? '' : projectTitleById.get(report.projectId) ?? report.projectId,
+      worker: report.workerId === undefined ? '' : workerNameById.get(report.workerId) ?? report.workerId,
+      body: summary,
+      hasBody: summary.trim().length > 0,
+    }
+  })
 }

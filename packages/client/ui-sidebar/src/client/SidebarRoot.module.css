@@ -744,6 +744,29 @@
   margin-bottom: 8px;
 }
 
+/*
+ * The Conversation entry shares the panel rows' geometry because it is one of
+ * them: same glyph column, same title, same selection fill. It carries no pin
+ * affordance, so its row keeps the full title width.
+ */
+.conversationRow {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-block: 6px 0;
+}
+
+.conversationButton {
+  position: relative;
+  width: 100%;
+}
+
+.conversationButton.panelRowActive {
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
 /* Panel entries use a 3px paint inset, the New Session bar's 12px radius,
    the session rows' hover/selected fill, and the primary ink. */
 .panelRow {

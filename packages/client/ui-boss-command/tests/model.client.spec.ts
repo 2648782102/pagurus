@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildBossCommandView,
+  buildProjectRows,
+  buildReportRows,
+  buildStaffRows,
   hasActiveWork,
   projectTitle,
   reportPreview,
@@ -150,5 +153,54 @@ describe('Boss command view', () => {
     const view = buildBossCommandView(session)
     expect(runningWorkerCount(view)).toBe(1)
     expect(hasActiveWork(view)).toBe(true)
+  })
+})
+
+describe('Organization pages', () => {
+  const workers = [
+    { id: 'w1', projectId: 'project_alpha', displayName: '写手', state: 'waiting', model: { providerId: 'magpie', modelId: 'm-c' } },
+    { id: 'w2', projectId: 'project_alpha', displayName: '检索员', state: 'running' },
+    { id: 'w3', projectId: 'project_beta', state: 'offboarded' },
+  ]
+  const projects = [
+    { id: 'project_beta', state: 'archived' },
+    { id: 'project_alpha', state: 'active' },
+  ]
+  const reports = [
+    { id: 'r1', projectId: 'project_alpha', workerId: 'w1', state: 'ready', summary: '第一份' },
+    { id: 'r2', projectId: 'project_alpha', workerId: 'w2', state: 'failed' },
+  ]
+
+  it('lists every project with live work first, not only the alarmable ones', () => {
+    const rows = buildProjectRows({ projects, workers, reports })
+    expect(rows.map(row => row.id)).toEqual(['project_alpha', 'project_beta'])
+    expect(rows[0]).toMatchObject({ running: true, reports: 2 })
+    expect(rows[0]?.workers.map(worker => worker.name)).toEqual(['写手', '检索员'])
+    expect(rows[1]).toMatchObject({ running: false, reports: 0 })
+  })
+
+  it('orders staff by what a reader can act on and shows the model', () => {
+    const rows = buildStaffRows({ projects, workers })
+    // Waiting on a person, then working, then retired.
+    expect(rows.map(row => [row.name, row.activity])).toEqual([
+      ['写手', 'blocked'],
+      ['检索员', 'active'],
+      ['w3', 'idle'],
+    ])
+    expect(rows[0]?.model).toBe('m-c')
+    expect(rows[0]?.project).toBe('Alpha')
+  })
+
+  it('lists reports newest first and marks a missing body instead of inventing one', () => {
+    const rows = buildReportRows({ projects, workers, reports })
+    expect(rows.map(row => row.id)).toEqual(['r2', 'r1'])
+    expect(rows[1]).toMatchObject({ body: '第一份', hasBody: true, worker: '写手', project: 'Alpha' })
+    expect(rows[0]).toMatchObject({ hasBody: false, body: '' })
+  })
+
+  it('renders empty rather than placeholder rows for a missing document', () => {
+    expect(buildProjectRows(undefined)).toEqual([])
+    expect(buildStaffRows(undefined)).toEqual([])
+    expect(buildReportRows(undefined)).toEqual([])
   })
 })

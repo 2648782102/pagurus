@@ -241,8 +241,14 @@ export type SidebarRootInjected = {
   startSession: (workspaceId?: WorkspaceId) => void
   /** Toggle the sidebar column through the layout service. */
   toggleSidebar: () => void
-  /** Select the global panel addressed by a sidebar row. */
-  selectPanel: (id: MainPanelId) => void
+  /**
+   * Select the global panel addressed by a sidebar row, or `null` to return to
+   * the Conversation.
+   *
+   * The navigation column is the only door back: a global panel replaces the
+   * centre, and no other control clears it.
+   */
+  selectPanel: (id: MainPanelId | null) => void
   /**
    * Show or unpin one panel launcher; Plugins is ignored.
    * @param id - Panel id.

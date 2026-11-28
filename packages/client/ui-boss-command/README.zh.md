@@ -9,7 +9,7 @@ kind: "package-reference"
 
 ## 概要
 
-不离开对话就能回答「现在组织在忙什么」。指挥台是右侧栏的一个页面，显示执行中的员工、正在推进的项目、需要你处理的事项，以及最近的汇报。每一行都是 Runtime 发布的事实，本地只做计数与排版。
+不离开对话就能回答「现在组织在忙什么」，需要细节时也能把组织翻一遍。指挥台是右侧栏的一个页面——执行中的员工、正在推进的项目、需要你处理的事项、最近的汇报。项目、员工、汇报是左侧栏进入的三个整页。四者读同一份由 Host 转发的文档，一次轮询只发一个请求，也不会各说各话。每一行都是 Runtime 发布的事实，本地只做计数、排序与排版。
 
 ## 目录
 
@@ -27,6 +27,7 @@ kind: "package-reference"
 - **类型** — `ctx.sidebarRightTabs.register(...)`，kind 为 `boss-command`，id 为 `@deepseek-ai/dsh-client-ui-boss-command`，band 为 `builtin`，不认领资源地址，带一个引导入口，并标记 `home: true`：没有已保存标签页的面板默认打开本页，而不是引导页。
 - **正文** — 该 id 下的 `sidebar.right.pane.tab` 座位：计数、需要你处理、进行中的项目及其员工、最近汇报。
 - **标签标题** — 同一 id 下的 `sidebar.right.pane.tab.title` 座位。
+- **三个整页** — key 为 `projects`、`staff`、`reports` 的 `main` 面板，各自带一个 `sidebar.panellist` 行（order 10、20、30）和自己的字形。它们是完整记录：所有项目（含归档）、全部员工、Runtime 保留的全部汇报。
 - **文案** — `bossCommand` 语言命名空间。
 
 <a id="数据从哪里来"></a>

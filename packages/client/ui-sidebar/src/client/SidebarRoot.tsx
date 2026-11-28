@@ -22,7 +22,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import clsx from 'clsx'
 import {
-  FishLogo, IconAppsAddOutlineRegular, IconNewChatOutlineMedium, IconNewChatOutlineRegular,
+  FishLogo, IconAppsAddOutlineRegular, IconBrowseOutlineRegular, IconNewChatOutlineMedium, IconNewChatOutlineRegular,
   IconPanelLeftOutlineRegular, IconPinFillRegular, focusWithoutRing, isBehindModal, isDarwinDesktop, Menu, ShortcutKeys, Toast,
   Tooltip, useModalLayer, writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -375,6 +375,32 @@ export function SidebarRoot({
           })}
         </div>
       )}
+
+      {/*
+        The Conversation is a destination, not a leftover: once a global panel
+        owns the centre, this row is the only way back. It sits above the panel
+        list because it is the primary surface, and every other row is a detour
+        from it.
+      */}
+      {panels.length > 0 && <div className={css.conversationRow}>
+        <Tooltip label={t('panels.conversation')} delayMs={500} disabled={wide}>
+          <button
+            type="button"
+            className={clsx(css.panelRow, css.conversationButton, activePanelId === null && css.panelRowActive)}
+            aria-label={t('panels.conversation')}
+            aria-current={activePanelId === null ? 'page' : undefined}
+            onClick={() => { selectPanel(null) }}
+          >
+            {/*
+              A page glyph, not a compose glyph: the New Session control above
+              already owns the chat-plus mark, and two of them one row apart read
+              as the same button.
+            */}
+            <span className={css.panelGlyph} aria-hidden="true"><IconBrowseOutlineRegular size={wide ? 16 : 18} /></span>
+            {wide && <span className={clsx(css.panelTitle, css.wide)}>{t('panels.conversation')}</span>}
+          </button>
+        </Tooltip>
+      </div>}
 
       <div className={css.scrollRegion}>
         <div

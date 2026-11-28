@@ -7,13 +7,14 @@
  * Runtime did not make.
  */
 import type { ReactNode } from 'react'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import {
   buildBossCommandView, hasActiveWork, runningWorkerCount,
   type BossActivity,
 } from './model.ts'
-import { useBossSession } from './useBossSession.ts'
+import type { OrganizationSource } from './organization.ts'
+import { useOrganization } from './UseOrganization.ts'
 import type { BossCommandKey } from './locales.ts'
 import css from './BossCommandPanel.module.css'
 
@@ -60,9 +61,13 @@ function reportState(state: string, t: Translate): string {
  * @returns the board surface.
  */
 export function BossCommandPanel({
-  enabled = true, t,
-}: { readonly enabled?: boolean } & PropsLocale<'bossCommand'> & Partial<PropsRuntime<'sidebar.right.pane.tab'>>): ReactNode {
-  const { status, session, error } = useBossSession(enabled)
+  enabled = true, t, organization,
+}: {
+  readonly enabled?: boolean
+  /** The shared organization document every surface reads. */
+  readonly organization: OrganizationSource
+} & PropsLocale<'bossCommand'>): ReactNode {
+  const { status, session, error } = useOrganization(organization, enabled)
   const view = buildBossCommandView(session)
   return (
     <div className={css.panel} data-boss-command>

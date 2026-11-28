@@ -1,0 +1,165 @@
+/* Full-panel views of the organization: a list a reader came to search, not a board. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  block-size: 100%;
+  min-block-size: 0;
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: 13px/1.6 var(--dsw-font-family);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 22px 32px 14px;
+  border-block-end: 1px solid var(--dsw-alias-border-l2);
+}
+
+.head h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+}
+
+.head p {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+}
+
+.headCount {
+  margin-inline-start: auto;
+  color: var(--dsw-alias-label-caption);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.body {
+  flex: 1;
+  min-block-size: 0;
+  overflow: auto;
+  padding: 16px 32px 32px;
+}
+
+.list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.empty {
+  margin: 24px 0;
+  color: var(--dsw-alias-label-caption);
+  font-size: 12px;
+}
+
+.error { margin: 12px 0 0; color: var(--dsw-static-red-500); font-size: 12px; }
+
+/* One project. A closed project is dimmed rather than removed: the list is for finding things. */
+.project {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+  transition: border-color .15s ease;
+}
+.project:hover { border-color: var(--dsw-alias-border-l3); }
+.project[data-running='false'] { opacity: .74; }
+
+.projectHead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-inline-size: 0;
+}
+.projectTitle {
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.projectState {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.projectState[data-live='true'] {
+  border-color: color-mix(in oklab, var(--dsw-static-green-500) 45%, transparent);
+  color: var(--dsw-static-green-600, var(--dsw-static-green-500));
+}
+.projectMeta {
+  margin-inline-start: auto;
+  color: var(--dsw-alias-label-caption);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.staff, .reports { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+
+.staffRow {
+  display: grid;
+  grid-template-columns: 8px minmax(120px, 1fr) minmax(90px, .8fr) minmax(80px, .7fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+}
+
+.staffRow[data-activity='blocked'] {
+  border-color: color-mix(in oklab, var(--dsw-static-amber-500) 40%, transparent);
+}
+
+.dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-caption);
+}
+.staffRow[data-activity='active'] .dot { background: var(--dsw-static-green-500); }
+.staffRow[data-activity='blocked'] .dot { background: var(--dsw-static-amber-500); }
+.staffRow[data-activity='failed'] .dot { background: var(--dsw-static-red-500); }
+
+.staffName { min-inline-size: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.staffProject, .staffModel {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.staffActivity { justify-self: end; color: var(--dsw-alias-label-caption); font-size: 11px; white-space: nowrap; }
+
+.report {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-inline-start: 2px solid var(--dsw-alias-border-l3);
+  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.report[data-state='ready'] { border-inline-start-color: var(--dsw-static-green-500); }
+.report[data-state='failed'] { border-inline-start-color: var(--dsw-static-red-500); }
+
+.reportHead { display: flex; align-items: baseline; gap: 8px; min-inline-size: 0; font-size: 11px; }
+.reportState { flex: 0 0 auto; color: var(--dsw-alias-label-caption); white-space: nowrap; }
+.reportWho { min-inline-size: 0; overflow: hidden; color: var(--dsw-alias-label-secondary); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.reportWhere { min-inline-size: 0; overflow: hidden; color: var(--dsw-alias-label-caption); text-overflow: ellipsis; white-space: nowrap; }
+.reportBody { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; white-space: pre-wrap; }
+.reportBody[data-missing='true'] { color: var(--dsw-alias-label-caption); font-style: italic; }
+
+@media (prefers-reduced-motion: reduce) {
+  .project { transition: none; }
+}
