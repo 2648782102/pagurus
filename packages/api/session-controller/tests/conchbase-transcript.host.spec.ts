@@ -39,7 +39,11 @@ describe('Conchbase transcript planning', () => {
     const turns = page.filter(event => event.type === 'turn/start').map(event => event.data.turn)
     expect(turns).toEqual([1, 2, 3])
     const settled = page.filter(event => event.type === 'assistant/message')
-    expect(settled.map(event => [event.data.turn, event.data.step, event.data.message.content[0].text]))
+    expect(settled.map(event => [
+      event.data.turn,
+      event.data.step,
+      event.data.message?.content[0]?.text,
+    ]))
       .toEqual([
         [1, 1, '你好！有什么可以帮你？'],
         [2, 1, '目前一个项目在跑。'],
@@ -60,7 +64,7 @@ describe('Conchbase transcript planning', () => {
     const page = await plan(messages)
     const notice = page.find(event => event.type === 'user/message' && event.data.id === 'chat_1:m2')
     expect(notice?.data.source).toMatchObject({ kind: 'runtime-notice', form: 'notice' })
-    expect(notice?.data.source.summary).toBe('项目 project_alpha：员工已完成检索。')
+    expect(notice?.data.source?.['summary']).toBe('项目 project_alpha：员工已完成检索。')
     expect(page.filter(event => event.type === 'assistant/message')).toHaveLength(1)
   })
 
