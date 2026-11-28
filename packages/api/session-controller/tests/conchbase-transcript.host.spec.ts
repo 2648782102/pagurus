@@ -10,13 +10,13 @@ import { ConchbaseSessionSource } from '../src/conchbase-client.ts'
 type Wire = { id: string; sequence: number; author: string; body: string; state: string; updatedAt: string }
 
 function sourceFor(messages: Wire[], title = '你好') {
-  const fetchImpl = (async (input: RequestInfo | URL) => {
-    const url = String(input)
+  const fetchImpl: typeof globalThis.fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     if (url.endsWith('/v1/agent-chat/conversations/chat_1')) {
       return json({ id: 'chat_1', agentId: 'boss-agent', title, messages })
     }
     return json({ error: 'not found' }, 404)
-  }) as typeof globalThis.fetch
+  }
   const source = new ConchbaseSessionSource({ baseUrl: 'http://runtime.test', fetch: fetchImpl })
   return { source, fetchImpl }
 }
@@ -75,7 +75,7 @@ describe('Conchbase transcript planning', () => {
     ]
     const { source } = sourceFor(messages)
     const page = await source.page('chat_1', AbortSignal.timeout(5_000))
-    const types = page.records.map(record => record.event.type as string)
+    const types = page.records.map(record => record.event.type)
     expect(types).not.toContain('assistant/message')
     expect(types).toContain('step/start')
     const live = await source.pendingAssistant('chat_1', AbortSignal.timeout(5_000))

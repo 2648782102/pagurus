@@ -37,7 +37,9 @@ export interface SessionListEntry {
   cwd?: string
   /**
    * The row's summary projection values, never the full projection set; see
-   * `TitledSessionSummary.projectionValues`.
+   * `TitledSessionSummary.projectionValues`. A Runtime conversation's `unread`
+   * rides here rather than as a row field, because it is one published
+   * projection among others and readers already merge that map.
    */
   projectionValues?: Readonly<Partial<SessionProjectionSummaryValues>>
   /** Lineage indent depth: root = 0; the UI just multiplies by the indent width. */

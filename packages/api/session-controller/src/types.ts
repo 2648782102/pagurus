@@ -26,6 +26,15 @@ declare module '@deepseek-ai/dsh-session-projection/types' {
      * it, so a list row would repeat one host-wide fact.
      */
     imageLimits: SessionProjectionSummaryExcluded<ImageAttachmentLimits>
+    /**
+     * A finished reply the reader has not opened, as the Runtime defines it.
+     *
+     * DSH's own unread state is derived from durable `turn/end` events, which a
+     * Runtime conversation does not have: its transcript arrives as messages.
+     * Publishing the Runtime's flag as a projection lets the list show the same
+     * reminder the row already carries instead of deriving a second answer.
+     */
+    runtimeUnread: boolean
   }
 }
 

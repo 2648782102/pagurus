@@ -185,13 +185,24 @@ export class UiSessionStatus extends Service implements HostObservable<SessionSt
     const next = new Map<SessionId, SessionStatus>()
     for (const id of ids) {
       const record = reading[id]
-      const unread = record !== undefined
-        && (record.manualUnread || (id !== viewing && record.completedTurn > record.readTurn))
+      /*
+       * A Runtime conversation publishes its own unread flag; this Host never
+       * sees the `turn/end` events the local rule counts, so without it every
+       * Runtime row would read as already seen. The two are ORed rather than
+       * replaced so a harness-owned Session keeps the local derivation, and the
+       * Runtime flag yields while its conversation is the one on screen.
+       */
+      const runtimeUnread = id === viewing
+        ? false
+        : list.byId[id]?.projectionValues?.runtimeUnread === true
+          || list.projectionsBySession[id]?.values.runtimeUnread === true
+      const unread = runtimeUnread || (record !== undefined
+        && (record.manualUnread || (id !== viewing && record.completedTurn > record.readTurn)))
       next.set(id, {
         running: this.running.get(id),
         pendingInteraction: pending.get(id),
         completionUnread: unread,
-        completionFailed: unread && record.failed,
+        completionFailed: unread && record?.failed === true,
       })
     }
     if (sameSessionStatus(this.statusSnapshot, next)) return

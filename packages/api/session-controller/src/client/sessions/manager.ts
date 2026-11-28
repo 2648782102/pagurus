@@ -758,13 +758,23 @@ export class SessionManager {
       const title = projectionStore?.get('title')
       const projectionValues = projectionStore?.values()
       const metadata = projectionValues?.sessionListMetadata
+      /*
+       * A Runtime conversation has no durable turn boundaries, so the reading
+       * service — which derives unread from `turn/end` — would always say "read".
+       * The Runtime's own flag travels as a projection; the list row carries it
+       * so a second reader of the same list sees the same reminder.
+       */
+      const runtimeUnread = summary.projections?.values.runtimeUnread
+        ?? projectionValues?.runtimeUnread
       return {
         ...summary,
         // Cached list hints can precede a history opening or control update.
         blank: this.effectiveBlank(summary) && metadata?.blank !== false,
         updatedAt: Math.max(summary.updatedAt, metadata?.lastPromptAt ?? 0),
         ...(typeof title === 'string' && title !== '' ? { title } : {}),
-        ...(projectionValues === undefined ? {} : { projectionValues }),
+        ...(projectionValues === undefined
+          ? runtimeUnread === true ? { projectionValues: { runtimeUnread: true } } : {}
+          : { projectionValues: runtimeUnread === true ? { ...projectionValues, runtimeUnread: true } : projectionValues }),
       }
     })
     const fresh = flattenLineage(merged)

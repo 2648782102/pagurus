@@ -481,7 +481,7 @@ export class ConchbaseSessionSource {
     const title = typeof row.title === 'string' && row.title.trim().length > 0 ? row.title.trim() : undefined
     const values = {
       ...(title === undefined ? {} : { title }),
-      ...(row.unread === true ? { unread: true } : {}),
+      ...(row.unread === true ? { runtimeUnread: true } : {}),
     }
     return {
       agentAvailable: true,

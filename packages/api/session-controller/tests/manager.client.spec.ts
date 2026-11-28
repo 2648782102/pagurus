@@ -678,6 +678,25 @@ describe('list lifecycle', () => {
     expect(items.find(item => item.sessionId === S2)?.title).toBe('Pushed')
   })
 
+  it('carries the Runtime unread flag from a list row onto the row it returns', async ({ mock, remote }) => {
+    const manager = makeManager(mock, remote)
+    /*
+     * A Runtime conversation has no durable `turn/end`, so the reading service
+     * cannot derive a reminder for it. The Runtime's own flag has to reach the
+     * row, or every finished reply reads as already seen.
+     */
+    remote.session.list.mockResolvedValue(ok({
+      items: [
+        { ...summary(S1), projections: { kind: 'cached', asOfSeq: 4, values: { runtimeUnread: true } } },
+        { ...summary(S2, { updatedAt: 200 }), projections: { kind: 'cached', asOfSeq: 4, values: {} } },
+      ] as never[],
+    }))
+    await manager.refreshList()
+    const items = manager.getListSnapshot().items
+    expect(items.find(item => item.sessionId === S1)?.projectionValues?.runtimeUnread).toBe(true)
+    expect(items.find(item => item.sessionId === S2)?.projectionValues?.runtimeUnread).toBeUndefined()
+  })
+
   it('discards the previous generation title before accepting its lower-seq replay', async ({ mock, remote }) => {
     remote.session.list.mockResolvedValue(ok({ items: [summary(S1)] as never[] }))
     const manager = makeManager(mock, remote)
