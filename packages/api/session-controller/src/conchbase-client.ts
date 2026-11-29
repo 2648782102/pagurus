@@ -57,6 +57,15 @@ const AGENT_CHAT_PATH = '/v1/agent-chat/conversations'
  */
 export const BOSS_COMMAND_PATH = '/v1/boss-command'
 
+/**
+ * Same-origin path the board writes a decision to.
+ *
+ * The answer settles one request and changes the organization, so it is a
+ * separate route: a GET that mutated would be retried by every intermediary and
+ * prefix cache on the way.
+ */
+export const BOSS_ANSWER_PATH = '/v1/boss-command/attention'
+
 interface ConchbaseMessage {
   readonly id: string
   readonly sequence: number
@@ -430,6 +439,30 @@ export class ConchbaseSessionSource {
    */
   organizationSession(signal: AbortSignal): Promise<unknown> {
     return this.json('/v1/organization/session', signal)
+  }
+
+  /**
+   * Answer one open request through the Runtime.
+   *
+   * The version the reader saw travels with the answer so a stale board cannot
+   * settle a request that has already moved on.
+   * @param attentionId - the request being answered.
+   * @param expectedVersion - the version that request's row was read at.
+   * @param answer - the person's words.
+   * @param signal - request cancellation.
+   * @returns the Runtime's reply body.
+   */
+  answerAttention(
+    attentionId: string,
+    expectedVersion: number,
+    answer: string,
+    signal: AbortSignal,
+  ): Promise<unknown> {
+    return this.json(
+      `/v1/organization/attention/${encodeURIComponent(attentionId)}/answer`,
+      signal,
+      { method: 'POST', body: { expectedVersion, answer } },
+    )
   }
 
   /** One transport for every call: JSON in, JSON out, abortable. */

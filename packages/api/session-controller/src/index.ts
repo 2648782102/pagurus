@@ -33,7 +33,7 @@ import { ApiSessionList } from './list.ts'
 import { buildModelCatalog, hasProviderApiKey } from './catalog.ts'
 import { SessionSkillCatalog } from './skill-catalog.ts'
 import { SessionMediaReferences } from './media-references.ts'
-import { BOSS_COMMAND_PATH, ConchbaseSessionSource } from './conchbase-client.ts'
+import { BOSS_ANSWER_PATH, BOSS_COMMAND_PATH, ConchbaseSessionSource } from './conchbase-client.ts'
 import { ConchbaseLiveTail } from './conchbase-live.ts'
 import { ArchivedSessionGate } from './archived-session-gate.ts'
 import type {
@@ -246,6 +246,63 @@ export class SessionController extends TypertRemoteService {
             }
           },
         }), `session-controller: GET ${BOSS_COMMAND_PATH}`)
+        /*
+         * One request's decision, under the same origin. The reader's answer is
+         * the only thing that can unblock the worker, so this route carries it
+         * rather than asking the page to compose a Runtime URL.
+         */
+        webCtx.effect(() => webCtx.webServer.register({
+          kind: 'prefix', path: BOSS_ANSWER_PATH, auth: 'required',
+          handler: async (request, response) => {
+            if (request.method !== 'POST') {
+              response.statusCode = 405
+              response.setHeader('allow', 'POST')
+              response.end()
+              return
+            }
+            const suffix = (request.url ?? '').slice(BOSS_ANSWER_PATH.length)
+            const match = /^\/([A-Za-z0-9_-]{1,200})\/answer$/.exec(suffix)
+            if (match?.[1] === undefined) {
+              response.statusCode = 404
+              response.end()
+              return
+            }
+            let body: unknown
+            try {
+              const chunks: Buffer[] = []
+              for await (const chunk of request) chunks.push(chunk as Buffer)
+              body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown
+            } catch {
+              response.statusCode = 400
+              response.setHeader('content-type', 'application/json; charset=utf-8')
+              response.end(JSON.stringify({ error: 'answer must be JSON' }))
+              return
+            }
+            const record = typeof body === 'object' && body !== null ? body as Record<string, unknown> : {}
+            const expectedVersion = record['expectedVersion']
+            const answer = record['answer']
+            if (typeof expectedVersion !== 'number' || !Number.isInteger(expectedVersion)
+              || typeof answer !== 'string') {
+              response.statusCode = 400
+              response.setHeader('content-type', 'application/json; charset=utf-8')
+              response.end(JSON.stringify({ error: 'answer needs an integer expectedVersion and a string answer' }))
+              return
+            }
+            try {
+              const result = await runtime.answerAttention(
+                match[1], expectedVersion, answer.slice(0, 600), AbortSignal.timeout(20_000),
+              )
+              response.statusCode = 200
+              response.setHeader('content-type', 'application/json; charset=utf-8')
+              response.setHeader('cache-control', 'no-store')
+              response.end(JSON.stringify(result))
+            } catch (error) {
+              response.statusCode = 502
+              response.setHeader('content-type', 'application/json; charset=utf-8')
+              response.end(JSON.stringify({ error: error instanceof Error ? error.message.slice(0, 200) : 'answer failed' }))
+            }
+          },
+        }), `session-controller: POST ${BOSS_ANSWER_PATH}/<id>/answer`)
       })
     }
     ctx.typert.resources.register('session', { resolve: resolveSessionResource })

@@ -38,6 +38,18 @@ export interface OrganizationSource {
    * @returns completion once the read settled.
    */
   refresh(): Promise<void>
+  /**
+   * Answer one open request and read the organization again.
+   *
+   * The write is the Host's, not this package's: the board only knows the one
+   * path the session controller forwards, so the answer travels beside the
+   * decision it settles instead of being reconstructed from the question.
+   * @param attentionId - the request being answered.
+   * @param expectedVersion - the version the reader saw.
+   * @param answer - the person's words.
+   * @returns completion; a rejected write keeps the previous document.
+   */
+  answer(attentionId: string, expectedVersion: number, answer: string): Promise<void>
 }
 
 /**
@@ -105,5 +117,20 @@ export function createOrganizationSource(): OrganizationSource {
       }
     },
     refresh: read,
+    answer: async (attentionId, expectedVersion, answer) => {
+      const response = await fetch(
+        `/v1/boss-command/attention/${encodeURIComponent(attentionId)}/answer`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: 'application/json' },
+          body: JSON.stringify({ expectedVersion, answer }),
+        },
+      )
+      if (!response.ok) {
+        const detail = await response.text().catch(() => '')
+        throw new Error(`answer failed with ${response.status}${detail === '' ? '' : `: ${detail.slice(0, 160)}`}`)
+      }
+      await read()
+    },
   }
 }

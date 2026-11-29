@@ -27,7 +27,7 @@ const session = {
     { id: 'r2', projectId: 'project_alpha', workerId: 'worker_2', state: 'failed', summary: '第二次重试仍然超时。' },
   ],
   attentionRequests: [
-    { id: 'a1', projectId: 'project_alpha', workerId: 'worker_2', state: 'open', question: '需要确认是否继续抓取。' },
+    { id: 'a1', projectId: 'project_alpha', workerId: 'worker_2', state: 'open', question: '需要确认是否继续抓取。', expectedVersion: 7 },
     { id: 'a0', projectId: 'project_alpha', workerId: 'worker_1', state: 'answered' },
   ],
 }
@@ -62,7 +62,7 @@ describe('Boss command view', () => {
   it('reports only attention rows still waiting on the person', () => {
     const view = buildBossCommandView(session)
     expect(view.attention).toEqual([
-      { id: 'a1', name: '写手', project: 'Alpha', question: '需要确认是否继续抓取。' },
+      { id: 'a1', name: '写手', project: 'Alpha', question: '需要确认是否继续抓取。', expectedVersion: 7 },
     ])
     expect(view.counts.attention).toBe(1)
   })

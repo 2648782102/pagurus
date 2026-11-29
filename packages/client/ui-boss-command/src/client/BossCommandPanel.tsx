@@ -13,6 +13,7 @@ import {
   buildBossCommandView, hasActiveWork, runningWorkerCount,
   type BossActivity,
 } from './model.ts'
+import { AttentionAnswer } from './AttentionAnswer.tsx'
 import type { OrganizationSource } from './organization.ts'
 import { useOrganization } from './UseOrganization.ts'
 import type { BossCommandKey } from './locales.ts'
@@ -109,6 +110,12 @@ export function BossCommandPanel({
                 {item.question !== ''
                   ? <p>{item.question}</p>
                   : <p className={css.questionMissing}>{t('attention.noQuestion')}</p>}
+                <AttentionAnswer
+                  attentionId={item.id}
+                  expectedVersion={item.expectedVersion}
+                  organization={organization}
+                  t={t}
+                />
               </li>
             ))}
           </ul>

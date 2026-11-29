@@ -184,3 +184,39 @@
   color: var(--dsw-alias-label-caption);
   font-size: 10px;
 }
+
+/* Answering in place: the reader already has the question in front of them. */
+.answer { display: grid; gap: 6px; margin-block-start: 6px; }
+.answerInput {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 52px;
+  padding: 7px 9px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+  font: 11px/1.5 var(--dsw-font-family);
+  resize: vertical;
+}
+.answerInput:focus-visible {
+  border-color: var(--dsw-alias-state-business-primary);
+  outline: 2px solid color-mix(in oklab, var(--dsw-alias-state-business-primary) 35%, transparent);
+  outline-offset: -1px;
+}
+.answerInput::placeholder { color: var(--dsw-alias-label-caption); }
+.answerRow { display: flex; align-items: center; gap: 8px; }
+.answerError { flex: 1; min-inline-size: 0; color: var(--dsw-static-red-500); font-size: 10px; overflow-wrap: anywhere; }
+.answerButton {
+  flex: 0 0 auto;
+  margin-inline-start: auto;
+  padding: 4px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  font: 600 11px/1.5 var(--dsw-font-family);
+  cursor: pointer;
+}
+.answerButton:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+.answerButton:disabled { opacity: .5; cursor: default; }

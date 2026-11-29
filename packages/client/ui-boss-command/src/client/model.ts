@@ -38,6 +38,8 @@ export interface OrganizationAttention {
   readonly questionDigest?: string
   /** The words the worker asked in, when the Runtime retained them. */
   readonly question?: string
+  /** Version the Runtime published with this row. */
+  readonly expectedVersion?: number
 }
 
 export interface OrganizationSession {
@@ -84,6 +86,8 @@ export interface BossAttentionRow {
   readonly project: string
   /** The question itself; empty when the Runtime kept no text. */
   readonly question: string
+  /** The version the row was read at, so a stale board cannot settle it. */
+  readonly expectedVersion: number
 }
 
 export interface BossCommandView {
@@ -210,6 +214,7 @@ export function buildBossCommandView(session: OrganizationSession | undefined): 
       name: request.workerId === undefined ? '员工' : workerNameById.get(request.workerId) ?? request.workerId,
       project: request.projectId === undefined ? '' : projectTitleById.get(request.projectId) ?? request.projectId,
       question: reportPreview(request.question ?? '', 240),
+      expectedVersion: request.expectedVersion ?? 1,
     })),
     reports: reports.slice(-6).reverse().map(report => ({
       id: report.id,
