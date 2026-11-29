@@ -204,7 +204,15 @@ export function ScopeProvider({
   const host = useHost()
   observableHook(host.scopeRevision)(value => value)
   const adapter = host.scope(scope)
-  if (adapter === undefined) return null
-  const binding = observableHook(adapter.current)(value => value)
+  /*
+   * Every Hook runs before the absence check. Returning early above the binding
+   * read made the Hook count depend on whether the adapter existed yet, so the
+   * first frame rendered fewer Hooks than the next one and React rejected the
+   * update (#300) — which unmounted the whole tree and left a blank page. The
+   * absent source keeps the order identical in both frames.
+   */
+  const useCurrent = maybeObservableHook(adapter?.current)
+  const binding = useCurrent(value => value)
+  if (adapter === undefined || binding === undefined) return null
   return <ScopeBindingContext.Provider value={binding}>{children}</ScopeBindingContext.Provider>
 }

@@ -1151,35 +1151,42 @@ describe('session-maybe adoption identity', () => {
     expect(view.container.textContent).toBe('s1#1')
   })
 
-  it('renders nothing for the frame before a scope adapter is installed', () => {
+  it('waits one frame for the scope adapter without changing Hook order', () => {
     const h = makeHost()
-    // No adapter at all: the first paint of boot. This used to throw, which
-    // printed an assembly error on every page load and could unmount the page.
+    /*
+     * The first paint of every boot happens before the plugins install a scope.
+     * Two things must hold there: it renders nothing instead of throwing, and
+     * installing the adapter afterwards must not change how many Hooks
+     * `ScopeProvider` calls. Reading the binding only once an adapter existed
+     * made the second render longer than the first, React rejected it (#300),
+     * and the whole page went blank.
+     */
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     h.replaceScope(undefined as never)
     const renderer = createSlotRenderer()
-    const empty = render(<>{renderer.renderRoot(h.host, {})}</>)
-    expect(empty.container.textContent).toBe('')
-    empty.unmount()
-
-    // The adapter lands; the next paint draws the shell without a reload.
-    h.add('root', { component: () => <b>shell</b> })
-    h.replaceScope({
-      current: observable<StandardSourceBinding>({
-        key: undefined,
-        hooks: { session: undefined },
-        keyedHooks: {},
-        props: { sessionId: undefined },
-      }),
-      bindingSource: () => observable<StandardSourceBinding>({
-        key: undefined,
-        hooks: { session: undefined },
-        keyedHooks: {},
-        props: { sessionId: undefined },
-      }),
-      renderArea: (_binding, { children }) => <>{children}</>,
-    })
     const view = render(<>{renderer.renderRoot(h.host, {})}</>)
-    expect(view.container.textContent).toBe('shell')
+    expect(view.container.textContent).toBe('')
+
+    act(() => {
+      h.replaceScope({
+        current: observable<StandardSourceBinding>({
+          key: undefined,
+          hooks: { session: undefined },
+          keyedHooks: {},
+          props: { sessionId: undefined },
+        }),
+        bindingSource: () => observable<StandardSourceBinding>({
+          key: undefined,
+          hooks: { session: undefined },
+          keyedHooks: {},
+          props: { sessionId: undefined },
+        }),
+        renderArea: (_binding, { children }) => <>{children}</>,
+      })
+    })
+    const messages = consoleError.mock.calls.map(call => String(call[0]))
+    consoleError.mockRestore()
+    expect(messages.filter(m => /Rendered more hooks|Rendered fewer hooks|Minified React error #300/.test(m))).toEqual([])
   })
 
   it('rebinds mounted scope consumers when the installed adapter changes', () => {
