@@ -27,6 +27,13 @@ export const remoteDefaultResponses: RemoteTable = {
       groups: [],
       failures: [],
     }),
+    /*
+     * The models settings section reads the provider directory when it mounts
+     * and after `connection/reset`, even while the panel is closed: an empty
+     * directory is the honest answer for a mock with no providers configured.
+     */
+    'llm/listProviders': ok([]),
+    'llm/listConfigurableProviders': ok([]),
     // ui-agent-preset hero chip and header label on first mount.
     'agentPresets/list': ok({ presets: [] }),
     // cordis-client-runner `ClientCordisInspectRegistry.sync` at apply and on `connection/reset`.
