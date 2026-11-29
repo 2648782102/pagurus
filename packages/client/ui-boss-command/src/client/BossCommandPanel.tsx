@@ -106,6 +106,9 @@ export function BossCommandPanel({
               <li key={item.id}>
                 <strong>{item.name}</strong>
                 {item.project !== '' && <span>{item.project}</span>}
+                {item.question !== ''
+                  ? <p>{item.question}</p>
+                  : <p className={css.questionMissing}>{t('attention.noQuestion')}</p>}
               </li>
             ))}
           </ul>

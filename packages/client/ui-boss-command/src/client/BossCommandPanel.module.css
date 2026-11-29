@@ -93,6 +93,8 @@
   background: color-mix(in oklab, var(--dsw-static-red-500) 9%, transparent);
 }
 .attention strong { font-size: 11px; font-weight: 600; }
+.attention p { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.5; }
+.attention .questionMissing { color: var(--dsw-alias-label-caption); font-style: italic; }
 .attention span { color: var(--dsw-alias-label-tertiary); font-size: 10px; }
 
 .project {

@@ -27,7 +27,7 @@ const session = {
     { id: 'r2', projectId: 'project_alpha', workerId: 'worker_2', state: 'failed', summary: '第二次重试仍然超时。' },
   ],
   attentionRequests: [
-    { id: 'a1', projectId: 'project_alpha', workerId: 'worker_2', state: 'open' },
+    { id: 'a1', projectId: 'project_alpha', workerId: 'worker_2', state: 'open', question: '需要确认是否继续抓取。' },
     { id: 'a0', projectId: 'project_alpha', workerId: 'worker_1', state: 'answered' },
   ],
 }
@@ -61,8 +61,28 @@ describe('Boss command view', () => {
 
   it('reports only attention rows still waiting on the person', () => {
     const view = buildBossCommandView(session)
-    expect(view.attention).toEqual([{ id: 'a1', name: '写手', project: 'Alpha' }])
+    expect(view.attention).toEqual([
+      { id: 'a1', name: '写手', project: 'Alpha', question: '需要确认是否继续抓取。' },
+    ])
     expect(view.counts.attention).toBe(1)
+  })
+
+  it('leaves the question empty when the Runtime kept no text', () => {
+    const view = buildBossCommandView({
+      projects: [{ id: 'project_alpha', state: 'active' }],
+      attentionRequests: [{ id: 'a1', projectId: 'project_alpha', state: 'open' }],
+    })
+    expect(view.attention[0]?.question).toBe('')
+  })
+
+  it('bounds a long question without splitting a surrogate pair', () => {
+    const view = buildBossCommandView({
+      projects: [{ id: 'project_alpha', state: 'active' }],
+      attentionRequests: [{ id: 'a1', projectId: 'project_alpha', state: 'open', question: '问'.repeat(600) }],
+    })
+    const question = view.attention[0]?.question ?? ''
+    expect(question.length).toBeLessThanOrEqual(240)
+    expect(question.endsWith('…')).toBe(true)
   })
 
   it('shows reports newest first and bounds each preview', () => {
